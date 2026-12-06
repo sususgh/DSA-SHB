@@ -1,4 +1,4 @@
-# dsh-pet 🐾
+# DSA 🐾
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-pet"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-pet?label=npm&color=blue"></a>
@@ -16,7 +16,7 @@
   <a href="https://pet.lxpavilion.top"><img alt="数据看板" src="https://img.shields.io/badge/%E6%95%B0%E6%8D%AE%E7%9C%8B%E6%9D%BF-pet.lxpavilion.top-4C8DF6"></a>
 </p>
 
-一只住在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的桌面宠物：待机呼吸、随机动作（打瞌睡、玩魔方、吃火锅……）、左右转向、屏幕漫游、点击 Q 弹、拖拽甩抛反弹、右键菜单点播——一百余个透明动画随时无缝衔接；还能跟随 DSH 会话事件切换工作状态动画、按档位播放余额动画 + 头顶气泡、碎碎念与对话聊天、窗口失焦时弹系统通知。可多开同屏，能脱离浏览器住上**桌面**（透明置顶小窗），也能自己添加**全新宠物种类**（pet pack）。
+DSA 是面向 DeepSeek Harness（DSH）的桌面宠物项目，提供浏览器宠物、桌面透明悬浮窗与独立运行模式。支持丰富动画、交互物理、多宠物管理、语音对话、状态联动与自定义宠物包。项目由 sususgh 独立维护和持续开发，基于上游开源项目进行分支改进；上游版权与 MIT 许可证声明继续保留。
 
 这不是一个普通插件，而是**完整的三件套项目**：
 
