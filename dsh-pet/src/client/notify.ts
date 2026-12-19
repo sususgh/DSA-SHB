@@ -9,7 +9,13 @@
  * @module dsh-pet/src/client/notify
  */
 
-import { clip, frameToToast, notificationSpeechText, NOTIFY_ICONS as ICON_NAMES, type NotifyFrame } from '../shared/notify.ts';
+import {
+  clip,
+  frameToToast,
+  notificationSpeechText,
+  NOTIFY_ICONS as ICON_NAMES,
+  type NotifyFrame,
+} from '../shared/notify.ts';
 import { speakMessageNotice } from '../shared/voice.ts';
 import { ROUTE_PATH } from '../shared/constants.ts';
 import { revealHost } from '../shared/focus.ts';
@@ -187,8 +193,8 @@ function toastFrame(frame: NotifyFrame): void {
       | { type?: string; data?: { reason?: { kind?: string }; text?: unknown } }
       | undefined;
     if (event?.type === 'turn/end' && event.data?.reason?.kind === 'completed') {
-      const speech = notificationSpeechText(event.data.text);
-      if (speech && shouldRemind(notifyWhenFocused, isPageActive())) speakMessageNotice(speech);
+      const speech = notificationSpeechText(event.data.text) || t.body;
+      if (shouldRemind(notifyWhenFocused, isPageActive())) speakMessageNotice(speech);
     }
   }
 
