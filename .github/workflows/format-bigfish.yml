@@ -39,6 +39,12 @@ jobs:
       - name: Format package source
         working-directory: dsh-pet
         run: pnpm exec prettier --write .
+      - name: Validate full npm package
+        working-directory: dsh-pet
+        run: npm pack --dry-run
+      - name: Run package test suite
+        working-directory: dsh-pet
+        run: npm test
       - name: Commit formatting changes
         run: |
           git config user.name "github-actions[bot]"
