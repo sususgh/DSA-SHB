@@ -1,0 +1,47 @@
+name: BigFish desktop tests
+
+on:
+  pull_request:
+    paths:
+      - "dsh-pet/runtime/electron-helper/**"
+      - "dsh-pet/scripts/tests/**"
+      - "dsh-pet/package.json"
+      - ".github/workflows/bigfish-tests.yml"
+  push:
+    branches:
+      - "feature/bigfish-2-control-center"
+    paths:
+      - "dsh-pet/runtime/electron-helper/**"
+      - "dsh-pet/scripts/tests/**"
+      - "dsh-pet/package.json"
+      - ".github/workflows/bigfish-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bigfish-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax-check BigFish runtime
+        working-directory: dsh-pet
+        run: |
+          node --check runtime/electron-helper/bigfish-controls.js
+          node --check runtime/electron-helper/main/bigfish-runtime.js
+          node --check runtime/electron-helper/main/bigfish-runtime-ipc.js
+          node --check runtime/electron-helper/main/game-observer-ipc.js
+          node --check runtime/electron-helper/main.js
+          node --check runtime/electron-helper/sprite/menu.js
+          node --check runtime/electron-helper/sprite/input.js
+      - name: Test capability and game-observer lifecycle
+        working-directory: dsh-pet
+        run: |
+          node --test \
+            scripts/tests/bigfish-runtime.test.mjs \
+            scripts/tests/bigfish-runtime-ipc.test.mjs \
+            scripts/tests/game-observer.test.mjs \
+            scripts/tests/game-observer-ipc.test.mjs
