@@ -210,7 +210,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // BigFish 神经记忆：默认注册为可选 provider；只把已确认节点注入上下文。
   // 知识图谱跨宠物共享，情景记忆按 petId 隔离；所有新候选先进入待确认队列。
   const neuralMemory = new BigFishNeuralMemory(userRoot);
-  const unregisterNeuralMemory = registerChatMemoryProvider(createBigFishNeuralMemoryProvider(userRoot));
+  const unregisterNeuralMemory = registerChatMemoryProvider(createBigFishNeuralMemoryProvider(userRoot, neuralMemory));
   ctx.effect(() => unregisterNeuralMemory, 'bigfish-neural-memory');
 
   // 对外 Cordis 服务（宿主半侧）：与页面侧的 petApi7340 同名，但分属两个容器，互不可见也互不覆盖。
