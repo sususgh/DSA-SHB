@@ -25,8 +25,13 @@ interface PendingChallenge extends PairingChallenge {
  * it never creates a GameControlLease or grants OS input permission.
  */
 export class GamePairingBroker {
-  #pending = new Map<string, PendingChallenge>();
-  #requests = new Map<string, PairingRequest>();
+  declare private pending: Map<string, PendingChallenge>;
+  declare private requests: Map<string, PairingRequest>;
+
+  constructor() {
+    this.pending = new Map<string, PendingChallenge>();
+    this.requests = new Map<string, PairingRequest>();
+  }
 
   createQrChallenge(computerId: string, now = Date.now()): PairingChallenge {
     if (!computerId.trim()) throw new Error('invalid-computer-id');
@@ -45,14 +50,14 @@ export class GamePairingBroker {
       secretHash: createHash('sha256').update(secret).digest('hex'),
       consumed: false,
     };
-    this.#pending.set(id, challenge);
+    this.pending.set(id, challenge);
     return Object.freeze({ id, computerId, code, payload, expiresAt });
   }
 
   /** Called by the authenticated DSH bridge after the mobile client presents the QR secret. */
   redeemQr(input: { id: string; computerId: string; secret: string; now?: number }): PairingRequest {
     const now = input.now ?? Date.now();
-    const item = this.#pending.get(input.id);
+    const item = this.pending.get(input.id);
     if (!item || item.consumed || now >= item.expiresAt) throw new Error('pairing-challenge-invalid');
     if (item.computerId !== input.computerId) throw new Error('computer-mismatch');
     const supplied = Buffer.from(createHash('sha256').update(input.secret).digest('hex'));
@@ -68,8 +73,8 @@ export class GamePairingBroker {
       createdAt: now,
       expiresAt: now + 5 * 60 * 1000,
     });
-    this.#requests.set(request.id, request);
-    this.#pending.delete(item.id);
+    this.requests.set(request.id, request);
+    this.pending.delete(item.id);
     return request;
   }
 
@@ -83,19 +88,19 @@ export class GamePairingBroker {
       createdAt: now,
       expiresAt: now + 5 * 60 * 1000,
     });
-    this.#requests.set(request.id, request);
+    this.requests.set(request.id, request);
     return request;
   }
 
   consumeApprovalRequest(id: string, now = Date.now()): PairingRequest {
-    const request = this.#requests.get(id);
+    const request = this.requests.get(id);
     if (!request || now >= request.expiresAt) throw new Error('approval-request-expired');
-    this.#requests.delete(id);
+    this.requests.delete(id);
     return request;
   }
 
   private prune(now: number): void {
-    for (const [id, item] of this.#pending) if (item.expiresAt <= now || item.consumed) this.#pending.delete(id);
-    for (const [id, item] of this.#requests) if (item.expiresAt <= now) this.#requests.delete(id);
+    for (const [id, item] of this.pending) if (item.expiresAt <= now || item.consumed) this.pending.delete(id);
+    for (const [id, item] of this.requests) if (item.expiresAt <= now) this.requests.delete(id);
   }
 }
