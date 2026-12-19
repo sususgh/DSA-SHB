@@ -93,7 +93,7 @@ if (dryRun) console.log('[publish] 模式:     --dry-run（不会真正上传）
 
 // prepack 会先跑 build / typecheck / lint / check:cycles / check:runtime / format:check /
 // check:openapi，输出很长，所以 stdio 直接继承给终端。
-const args = [npmCli, 'publish', '--registry', REGISTRY, '--tag', 'latest'];
+const args = [npmCli, 'publish', '--registry', REGISTRY, '--access', 'public', '--tag', 'latest'];
 if (dryRun) args.push('--dry-run');
 const child = spawn(process.execPath, args, { cwd: root, stdio: 'inherit' });
 child.on('exit', (code) => process.exit(code ?? 0));
