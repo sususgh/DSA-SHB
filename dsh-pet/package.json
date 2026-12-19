@@ -1,7 +1,7 @@
 {
-  "name": "dsh-pet",
+  "name": "@sususgh/shb",
   "version": "0.4.16",
-  "description": "DSA 桌面宠物：面向 DeepSeek Harness 的互动桌宠，支持丰富动画、桌面悬浮窗、浏览器模式、独立运行、语音对话、多宠物管理与自定义宠物包。由 sususgh 独立维护和持续开发。",
+  "description": "SHB — BigFish DSH plugin: an interactive desktop pet for DeepSeek Harness, maintained independently by sususgh.",
   "icon": "assets/logo.png",
   "keywords": [
     "dsh",
@@ -14,13 +14,13 @@
     "cordis",
     "react"
   ],
-  "homepage": "https://github.com/PC2005-cloud/dsh-pet#readme",
+  "homepage": "https://github.com/sususgh/DSA-SHB#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PC2005-cloud/dsh-pet.git"
+    "url": "git+https://github.com/sususgh/DSA-SHB.git"
   },
   "bugs": {
-    "url": "https://github.com/PC2005-cloud/dsh-pet/issues"
+    "url": "https://github.com/sususgh/DSA-SHB/issues"
   },
   "_comment": [
     "=============== DSA 包清单说明 ===============",
@@ -43,7 +43,7 @@
   "type": "module",
   "main": "lib/index.js",
   "bin": {
-    "dsh-pet-standalone": "lib/standalone.js"
+    "shb-standalone": "lib/standalone.js"
   },
   "exports": {
     ".": {
