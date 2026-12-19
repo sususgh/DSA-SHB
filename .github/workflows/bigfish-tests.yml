@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - "feature/bigfish-2-control-center"
+      - "feature/bigfish-windows-input-control"
     paths:
       - "dsh-pet/runtime/electron-helper/**"
       - "dsh-pet/scripts/tests/**"
@@ -53,6 +54,7 @@ jobs:
           node -e "const { execFileSync } = require('node:child_process'); const { encodePowerShell, POWERSHELL_SOURCE } = require('./runtime/electron-helper/windows-input.js'); execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-EncodedCommand',encodePowerShell(POWERSHELL_SOURCE)], { stdio: 'inherit' });"
       - name: Test capability and game-observer lifecycle
         working-directory: dsh-pet
+        shell: bash
         run: |
           node --test \
             scripts/tests/bigfish-runtime.test.mjs \
