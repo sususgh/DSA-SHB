@@ -52,6 +52,20 @@ export function clip(text: string): string {
   return cut.trimEnd() + '…';
 }
 
+/** 自动朗读完整回复时的上限；避免超长输出占用语音队列。 */
+const MAX_SPEECH_TEXT = 4000;
+
+/**
+ * 把回复正文整理成适合朗读的纯文本。与系统横幅共用 Markdown 清理规则，但不使用 80 字横幅上限。
+ * @param text - DSH assistant/message 最后一段文本。
+ * @returns 最多 4000 个码点的纯文本；没有可读正文时返回空串。
+ */
+export function notificationSpeechText(text: unknown): string {
+  const plain = plainText(text);
+  const chars = Array.from(plain);
+  return chars.length > MAX_SPEECH_TEXT ? chars.slice(0, MAX_SPEECH_TEXT).join('') + '…' : plain;
+}
+
 /** 会话名长度上限；沿用原来的截断规则，超出取前 30 字加省略号。 */
 const MAX_SESSION_NAME = 30;
 

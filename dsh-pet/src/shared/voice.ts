@@ -234,6 +234,20 @@ export function speakNotice(text: string): void {
 }
 
 /**
+ * 朗读一条 DSH 完成消息。先确保已加载语音配置，再检查「通知播报」开关。
+ * 这样首次收到通知时也能正确读取用户配置，不会因配置尚未懒加载而漏播。
+ * @param text - 已清理 Markdown 的回复正文。
+ */
+export function speakMessageNotice(text: string): void {
+  if (text === '') return;
+  void (async () => {
+    await loadConfigOnce();
+    if (!notifyEnabled) return;
+    await speakWhenReady(text, true);
+  })();
+}
+
+/**
  * 等到这一句真正播完。
  *
  * `play()` 的 Promise 在「开播」时就 resolve，而气泡要的是「播完」：两者的差就是气泡提前

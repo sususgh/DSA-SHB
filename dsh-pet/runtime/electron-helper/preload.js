@@ -63,6 +63,60 @@ contextBridge.exposeInMainWorld('petBridge', {
   captureScreen() {
     return ipcRenderer.invoke('pet:capture-screen');
   },
+  // 游戏观察：仅列出窗口、显式选择后启动；帧只通过 IPC 瞬时传递，不写入磁盘。
+  listGameWindows() {
+    return ipcRenderer.invoke('pet:game-list-windows');
+  },
+  startGameObserver(options) {
+    return ipcRenderer.invoke('pet:game-observer-start', options);
+  },
+  getGameObserverStatus() {
+    return ipcRenderer.invoke('pet:game-observer-status');
+  },
+  stopGameObserver() {
+    return ipcRenderer.invoke('pet:game-observer-stop');
+  },
+  // Windows 键鼠行动：必须先明确选择窗口并开启会话授权；每个动作由主进程再次校验前台窗口。
+  startBigFishInput(options) {
+    return ipcRenderer.invoke('pet:bigfish-input-start', options);
+  },
+  tapBigFishKey(key) {
+    return ipcRenderer.invoke('pet:bigfish-input-tap', key);
+  },
+  clickBigFishTarget() {
+    return ipcRenderer.invoke('pet:bigfish-input-click');
+  },
+  stopBigFishInput() {
+    return ipcRenderer.invoke('pet:bigfish-input-stop');
+  },
+  onGameFrame(cb) {
+    const listener = (_event, frame) => cb(frame);
+    ipcRenderer.on('pet:game-frame', listener);
+    return () => ipcRenderer.removeListener('pet:game-frame', listener);
+  },
+  onGameObserverState(cb) {
+    const listener = (_event, state) => cb(state);
+    ipcRenderer.on('pet:game-observer-state', listener);
+    return () => ipcRenderer.removeListener('pet:game-observer-state', listener);
+  },
+  // BigFish 2.0：会话级能力开关。所有敏感能力默认关闭，重启 helper 后自动撤销。
+  listBigFishAudioSources() {
+    return ipcRenderer.invoke('pet:bigfish-audio-sources');
+  },
+  getBigFishStatus() {
+    return ipcRenderer.invoke('pet:bigfish-status');
+  },
+  setBigFishCapability(name, enabled) {
+    return ipcRenderer.invoke('pet:bigfish-capability', { name, enabled });
+  },
+  stopBigFishCapabilities() {
+    return ipcRenderer.invoke('pet:bigfish-stop-all');
+  },
+  onBigFishStatus(cb) {
+    const listener = (_event, state) => cb(state);
+    ipcRenderer.on('pet:bigfish-status', listener);
+    return () => ipcRenderer.removeListener('pet:bigfish-status', listener);
+  },
   // 宠物间碰撞（跨窗 broker）：位置与速度随 setBounds 捎带，主进程汇聚后广播；被撞方收 pet:hit 后按新初速抛出。
   onFlightStates(cb) {
     ipcRenderer.on('pet:flight-states', (e, states) => cb(states));

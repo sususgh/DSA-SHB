@@ -17,8 +17,10 @@ import { handleConfigRoutes } from './config/index.ts';
 import { handleDesktopRoutes } from './desktop.ts';
 import { handleEnvironmentRoutes } from './environment.ts';
 import { handleFocusBrowserRoutes } from './focus-browser.ts';
+import { handleGameLearningRoutes } from './game-learning.ts';
 import { handleInteractionRoutes } from './interaction.ts';
 import { handleMenuRoutes } from './menu.ts';
+import { handleNeuralMemoryRoutes } from './neural-memory.ts';
 import { handleMemoryRoutes } from './memory.ts';
 import { handleMotionRoutes } from './motion.ts';
 import { handlePlaybackRoutes } from './playback.ts';
@@ -37,6 +39,8 @@ const HANDLERS: readonly RouteHandler[] = [
   handleDesktopRoutes,
   handleRevealRoutes,
   handleFocusBrowserRoutes,
+  handleGameLearningRoutes,
+  handleNeuralMemoryRoutes,
   handleMenuRoutes,
   handleStateRoutes,
   handleSessionRoutes,

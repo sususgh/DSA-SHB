@@ -176,9 +176,9 @@ export const en: Record<Key, string> = {
   voiceTodoEnabled: 'Speak todo reminders',
   voiceTodoEnabledHint:
     'Speaks a todo reminder when it comes due (the bubble still appears; this only decides whether it is spoken). Off by default.',
-  voiceNotifyEnabled: 'Speak work status',
+  voiceNotifyEnabled: 'Speak notifications and replies',
   voiceNotifyEnabledHint:
-    'Speaks a configured work-status line when a task completes, fails, or waits for your confirmation. Like system notifications, it only speaks while you are away from this page (switched away, unfocused, minimized) — no interruption while you are looking at the screen. Only the configured line is spoken, never the task detail. Off by default.',
+    'Reads completed AI replies aloud, and speaks the configured work-status line for failures or approval requests. Like system notifications, it only speaks while you are away from this page (switched away, unfocused, minimized). Uses the selected voice and volume; off by default.',
   voiceNameLabel: 'Voice',
   voiceNameHint:
     'Which voice reads the text. Voices come from the synthesis implementation; more appear when another implementation is installed.',

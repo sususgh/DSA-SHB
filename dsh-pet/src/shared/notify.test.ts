@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clip, frameToToast, MAX_BODY } from './notify.ts';
+import { clip, frameToToast, MAX_BODY, notificationSpeechText } from './notify.ts';
 
 /** 审批帧：工具名与理由都要进正文（沿用原来的写法）。 */
 const approvalFrame = { type: 'approval/requested', sessionId: 's1', toolName: 'bash', reason: '要写 /tmp' };
@@ -182,6 +182,23 @@ describe('frameToToast：失败类正文', () => {
 
   test('host/agent-error 正文是错误信息', () => {
     assert.equal(frameToToast({ type: 'host/agent-error', message: '进程崩了' })?.body, '进程崩了');
+  });
+});
+
+describe('notificationSpeechText：完整回复朗读文本', () => {
+  test('复用通知 Markdown 清理规则，但不截成 80 字横幅', () => {
+    const text = ['这是完整回复，**保留正文**。', '```ts', 'const secret = 1;', '```', '后续结论。'].join('\n');
+    assert.equal(notificationSpeechText(text), '这是完整回复，保留正文。 后续结论。');
+  });
+
+  test('长回复最多保留 4000 个码点并加省略号', () => {
+    const result = notificationSpeechText('好'.repeat(4100));
+    assert.equal(Array.from(result).length, 4001);
+    assert.equal(result.endsWith('…'), true);
+  });
+
+  test('空正文返回空串', () => {
+    assert.equal(notificationSpeechText('  \n  '), '');
   });
 });
 
