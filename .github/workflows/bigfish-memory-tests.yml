@@ -18,6 +18,7 @@ on:
       - ".github/workflows/bigfish-memory-tests.yml"
   push:
     branches:
+      - "main"
       - "feature/bigfish-neural-memory-store"
       - "feature/bigfish-learning-worker"
     paths:
