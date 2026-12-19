@@ -52,12 +52,13 @@ Safety invariants:
 - Restore verification state on restart and reject corrupted/unsupported storage rather than silently trusting it.
 - Store only bounded text summaries, timestamps, model/source provenance, confidence, and review notes; raw image/audio payloads are not persisted.
 - Expose local host routes to create candidates, list verified memories, explicitly verify, and reject.
+- Add a desktop-console memory panel where the user can enter a concise note, save it as an untrusted candidate, and explicitly verify or reject it with a review note.
 - Retrieval defaults to verified memories only; candidates are visible only when the caller explicitly requests them.
 - Add tests for persistence, confidence gates, rejected-state restoration, corrupted files, and route-level verification.
 
 ## Remaining work — not shipped
 
-1. Connect the memory review API to a visible desktop panel and a real model-generated observation pipeline.
+1. Connect model-generated vision/audio observations to candidate-memory creation; the current memory panel accepts user-entered notes.
 2. Implement a system-audio capture and event-classification adapter with explicit source selection.
 3. Implement a user-reviewed learning worker that converts validated outcomes into memory candidates; autonomous learning is not yet running.
 4. Implement a real input-control adapter with a short-lived visible control lease and emergency stop.
