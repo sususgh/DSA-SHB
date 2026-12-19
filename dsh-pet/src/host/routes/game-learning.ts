@@ -11,7 +11,7 @@ function parseObject(body: string | undefined): Record<string, unknown> | null {
   if (body === undefined) return null;
   try {
     const value: unknown = JSON.parse(body);
-    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
     return null;
   }
@@ -44,9 +44,10 @@ export async function handleGameLearningRoutes(
     if (Buffer.byteLength(body ?? '', 'utf8') > BODY_MAX_BYTES) return payloadTooLarge();
     const raw = parseObject(body);
     if (!raw) return invalidJson();
-    const event = raw.event && typeof raw.event === 'object' && !Array.isArray(raw.event)
-      ? raw.event as Parameters<typeof deps.gameLearning.record>[0]
-      : raw as unknown as Parameters<typeof deps.gameLearning.record>[0];
+    const event =
+      raw.event && typeof raw.event === 'object' && !Array.isArray(raw.event)
+        ? (raw.event as Parameters<typeof deps.gameLearning.record>[0])
+        : (raw as unknown as Parameters<typeof deps.gameLearning.record>[0]);
     const stats = await deps.gameLearning.record(event);
     const memoryCandidate = await deps.learningWorker.ingest(event);
     return okResult({

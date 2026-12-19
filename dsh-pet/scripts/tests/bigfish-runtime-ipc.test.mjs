@@ -9,14 +9,23 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
   sender.id = 7;
   const messages = [];
   const win = {
-    webContents: { id: 7, send(channel, payload) { messages.push({ channel, payload }); } },
+    webContents: {
+      id: 7,
+      send(channel, payload) {
+        messages.push({ channel, payload });
+      },
+    },
     isDestroyed: () => false,
   };
   const BrowserWindow = {
     fromWebContents: (candidate) => (candidate === sender ? win : null),
   };
   const petWindows = { state: { windows: new Map([['fish', win]]) } };
-  const ipcMain = { handle(channel, handler) { handlers.set(channel, handler); } };
+  const ipcMain = {
+    handle(channel, handler) {
+      handlers.set(channel, handler);
+    },
+  };
   const desktopCapturer = {
     async getSources() {
       return [
@@ -26,16 +35,17 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
     },
   };
   const lifecycle = registerBigFishRuntimeIpc({
-    ipcMain, BrowserWindow, petWindows, desktopCapturer, platform: 'win32',
+    ipcMain,
+    BrowserWindow,
+    petWindows,
+    desktopCapturer,
+    platform: 'win32',
   });
 
   const status = await handlers.get('pet:bigfish-status')({ sender });
   assert.equal(status.capabilities.microphone, false);
 
-  const changed = await handlers.get('pet:bigfish-capability')(
-    { sender },
-    { name: 'microphone', enabled: true },
-  );
+  const changed = await handlers.get('pet:bigfish-capability')({ sender }, { name: 'microphone', enabled: true });
   assert.equal(changed.capabilities.microphone, true);
   assert.equal(messages.at(-1).channel, 'pet:bigfish-status');
 
@@ -51,7 +61,8 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
   ]);
 
   assert.throws(
-    () => handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
+    () =>
+      handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
     /bigfish-untrusted-sender/,
   );
 

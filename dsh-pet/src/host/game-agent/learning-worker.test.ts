@@ -66,6 +66,9 @@ describe('BigFish local structured-event learning worker', () => {
   });
 
   test('rejects invalid lease durations', () => {
-    assert.throws(() => new GameEventLearningWorker({} as NeuralMemoryStore, { leaseMs: 10 }), /invalid-learning-lease/);
+    assert.throws(
+      () => new GameEventLearningWorker({} as NeuralMemoryStore, { leaseMs: 10 }),
+      /invalid-learning-lease/,
+    );
   });
 });

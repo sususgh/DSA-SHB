@@ -62,9 +62,13 @@ describe('BigFish background learning consent route', () => {
 
       const disabled = await call('learning-consent', 'POST', JSON.stringify({ enabled: false }));
       assert.equal(asRecord(jsonObject(disabled).consent).enabled, false);
-      const second = await call('game-learning/events', 'POST', JSON.stringify({
-        event: { ...event, kind: 'miss', at: Date.now() },
-      }));
+      const second = await call(
+        'game-learning/events',
+        'POST',
+        JSON.stringify({
+          event: { ...event, kind: 'miss', at: Date.now() },
+        }),
+      );
       assert.equal(jsonObject(second).memoryCandidate, null);
       assert.equal((await neuralMemory.list({ includeCandidates: true })).length, 1);
     } finally {

@@ -6,8 +6,22 @@ import { join } from 'node:path';
 import { NeuralMemoryStore } from './neural-memory-store.ts';
 
 const evidence = (confidence = 0.96) => [
-  { modality: 'vision' as const, sourceId: 'selected-window-frame-1', observedAt: 100, modelId: 'chat-vision', confidence, summary: 'A moving object approaches from the left.' },
-  { modality: 'text' as const, sourceId: 'user-review', observedAt: 101, modelId: 'user-confirmation', confidence, summary: 'The player confirmed this observation.' },
+  {
+    modality: 'vision' as const,
+    sourceId: 'selected-window-frame-1',
+    observedAt: 100,
+    modelId: 'chat-vision',
+    confidence,
+    summary: 'A moving object approaches from the left.',
+  },
+  {
+    modality: 'text' as const,
+    sourceId: 'user-review',
+    observedAt: 101,
+    modelId: 'user-confirmation',
+    confidence,
+    summary: 'The player confirmed this observation.',
+  },
 ];
 
 describe('BigFish neural memory persistence', () => {
@@ -17,10 +31,18 @@ describe('BigFish neural memory persistence', () => {
     try {
       const store = new NeuralMemoryStore(file);
       await store.addCandidate({
-        id: 'memory-1', sessionId: 'session-1', topicId: 'game-demo', evidence: evidence(), now: 100,
+        id: 'memory-1',
+        sessionId: 'session-1',
+        topicId: 'game-demo',
+        evidence: evidence(),
+        now: 100,
       });
       await store.addCandidate({
-        id: 'memory-2', sessionId: 'session-1', topicId: 'game-demo', evidence: evidence(0.7), now: 110,
+        id: 'memory-2',
+        sessionId: 'session-1',
+        topicId: 'game-demo',
+        evidence: evidence(0.7),
+        now: 110,
       });
       await store.verify('memory-1', 'Confirmed by user against the visible replay.', 120);
 
@@ -33,7 +55,10 @@ describe('BigFish neural memory persistence', () => {
       assert.equal(all.length, 2);
       assert.equal(all.find((item) => item.id === 'memory-1')?.status, 'verified');
       assert.equal(all.find((item) => item.id === 'memory-2')?.status, 'candidate');
-      assert.deepEqual((await restored.retrieve('game-demo')).map((item) => item.id), ['memory-1']);
+      assert.deepEqual(
+        (await restored.retrieve('game-demo')).map((item) => item.id),
+        ['memory-1'],
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

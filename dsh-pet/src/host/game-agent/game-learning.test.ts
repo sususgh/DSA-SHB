@@ -18,7 +18,13 @@ describe('GameLearningStore', () => {
     const store = new GameLearningStore(file);
     await store.record({ sessionId: 's1', gameId: 'game-a', kind: 'shot', at: 10 });
     await store.record({ sessionId: 's1', gameId: 'game-a', kind: 'hit', reactionMs: 250, at: 11 });
-    const first = await store.record({ sessionId: 's2', gameId: 'game-a', kind: 'enemy-seen', enemyType: 'zombie', at: 12 });
+    const first = await store.record({
+      sessionId: 's2',
+      gameId: 'game-a',
+      kind: 'enemy-seen',
+      enemyType: 'zombie',
+      at: 12,
+    });
     assert.equal(first.sessions, 2);
     assert.equal(first.shots, 1);
     assert.equal(first.hits, 1);
@@ -36,7 +42,10 @@ describe('GameLearningStore', () => {
     roots.push(root);
     const file = join(root, 'bad.json');
     const store = new GameLearningStore(file);
-    await assert.rejects(store.record({ sessionId: 's', gameId: 'g', kind: 'hit', reactionMs: -1 }), /invalid-reaction-time/);
+    await assert.rejects(
+      store.record({ sessionId: 's', gameId: 'g', kind: 'hit', reactionMs: -1 }),
+      /invalid-reaction-time/,
+    );
     const { writeFile } = await import('node:fs/promises');
     await writeFile(file, '{broken', 'utf8');
     await assert.rejects(new GameLearningStore(file).load(), /game-learning-store-corrupt/);

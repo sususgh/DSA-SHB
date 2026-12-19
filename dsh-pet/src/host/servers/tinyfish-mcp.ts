@@ -20,7 +20,12 @@ export interface McpResult {
   isError?: boolean;
   [key: string]: unknown;
 }
-interface JsonRpcResponse { jsonrpc?: string; id?: number; result?: unknown; error?: { code: number; message: string; data?: unknown } }
+interface JsonRpcResponse {
+  jsonrpc?: string;
+  id?: number;
+  result?: unknown;
+  error?: { code: number; message: string; data?: unknown };
+}
 
 export class TinyFishMcpClient {
   #requestId = 0;
@@ -29,8 +34,12 @@ export class TinyFishMcpClient {
   constructor(private readonly config: TinyFishConfig) {
     const url = new URL(config.endpoint);
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('tinyfish-invalid-endpoint-protocol');
-    if (!Number.isInteger(config.timeoutMs ?? 15000) || (config.timeoutMs ?? 15000) < 1000 ||
-        (config.timeoutMs ?? 15000) > 120000) throw new Error('tinyfish-invalid-timeout');
+    if (
+      !Number.isInteger(config.timeoutMs ?? 15000) ||
+      (config.timeoutMs ?? 15000) < 1000 ||
+      (config.timeoutMs ?? 15000) > 120000
+    )
+      throw new Error('tinyfish-invalid-timeout');
   }
 
   async initialize(): Promise<void> {
@@ -40,7 +49,8 @@ export class TinyFishMcpClient {
       capabilities: {},
       clientInfo: { name: 'dsh-bigfish', version: '0.1.0' },
     });
-    if (!isRecord(result) || typeof result.protocolVersion !== 'string') throw new Error('tinyfish-invalid-initialize-response');
+    if (!isRecord(result) || typeof result.protocolVersion !== 'string')
+      throw new Error('tinyfish-invalid-initialize-response');
     await this.#rpc('notifications/initialized', undefined, true);
     this.#initialized = true;
   }
@@ -80,8 +90,15 @@ export class TinyFishMcpClient {
     const timer = setTimeout(() => controller.abort(), this.config.timeoutMs ?? 15000);
     try {
       const response = await fetch(this.config.endpoint, {
-        method: 'POST', headers, signal: controller.signal,
-        body: JSON.stringify({ jsonrpc: '2.0', ...(notification ? {} : { id }), method, ...(params === undefined ? {} : { params }) }),
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          ...(notification ? {} : { id }),
+          method,
+          ...(params === undefined ? {} : { params }),
+        }),
       });
       if (response.status === 202 && notification) return undefined;
       if (!response.ok) throw new Error(`tinyfish-http-${response.status}`);
@@ -92,13 +109,16 @@ export class TinyFishMcpClient {
       let payload: JsonRpcResponse;
       if (type.includes('text/event-stream')) {
         const raw = await response.text();
-        const dataLines = raw.split(/\r?\n/).filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).trim()).filter(Boolean);
+        const dataLines = raw
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trim())
+          .filter(Boolean);
         const data = dataLines.length ? dataLines[dataLines.length - 1] : undefined;
         if (!data) throw new Error('tinyfish-empty-sse-response');
         payload = JSON.parse(data) as JsonRpcResponse;
       } else {
-        payload = await response.json() as JsonRpcResponse;
+        payload = (await response.json()) as JsonRpcResponse;
       }
       if (payload.error) throw new Error(`tinyfish-mcp-${payload.error.code}: ${payload.error.message}`);
       if (payload.id !== id) throw new Error('tinyfish-jsonrpc-id-mismatch');

@@ -31,7 +31,9 @@ export interface MemoryPolicy {
   readonly maxSummaryLength: number;
 }
 export const DEFAULT_MEMORY_POLICY: MemoryPolicy = Object.freeze({
-  minConfidence: 0.85, maxItems: 5000, maxSummaryLength: 1000,
+  minConfidence: 0.85,
+  maxItems: 5000,
+  maxSummaryLength: 1000,
 });
 
 export class NeuralMemoryIndex {
@@ -40,32 +42,60 @@ export class NeuralMemoryIndex {
 
   constructor(policy: MemoryPolicy = DEFAULT_MEMORY_POLICY) {
     this.policy = policy;
-    if (policy.minConfidence < 0 || policy.minConfidence > 1 ||
-        !Number.isInteger(policy.maxItems) || policy.maxItems < 1 ||
-        !Number.isInteger(policy.maxSummaryLength) || policy.maxSummaryLength < 1) {
+    if (
+      policy.minConfidence < 0 ||
+      policy.minConfidence > 1 ||
+      !Number.isInteger(policy.maxItems) ||
+      policy.maxItems < 1 ||
+      !Number.isInteger(policy.maxSummaryLength) ||
+      policy.maxSummaryLength < 1
+    ) {
       throw new Error('invalid-memory-policy');
     }
   }
 
   addCandidate(input: {
-    id: string; sessionId: string; topicId: string; evidence: readonly MemoryEvidence[]; now?: number;
+    id: string;
+    sessionId: string;
+    topicId: string;
+    evidence: readonly MemoryEvidence[];
+    now?: number;
   }): EpisodicMemory {
-    if (!input || typeof input.id !== 'string' || typeof input.sessionId !== 'string' ||
-        typeof input.topicId !== 'string' || !input.id.trim() || !input.sessionId.trim() ||
-        !input.topicId.trim() || input.id.length > 128 || input.sessionId.length > 128 ||
-        input.topicId.length > 128) throw new Error('invalid-memory-identity');
+    if (
+      !input ||
+      typeof input.id !== 'string' ||
+      typeof input.sessionId !== 'string' ||
+      typeof input.topicId !== 'string' ||
+      !input.id.trim() ||
+      !input.sessionId.trim() ||
+      !input.topicId.trim() ||
+      input.id.length > 128 ||
+      input.sessionId.length > 128 ||
+      input.topicId.length > 128
+    )
+      throw new Error('invalid-memory-identity');
     if (!Array.isArray(input.evidence) || !input.evidence.length || input.evidence.length > 16) {
       throw new Error('invalid-memory-evidence-count');
     }
     if (this.#items.has(input.id)) return this.#items.get(input.id)!;
     const evidence = input.evidence.map((item) => {
       if (!['vision', 'audio', 'text', 'action'].includes(item.modality)) throw new Error('invalid-memory-modality');
-      if (typeof item.sourceId !== 'string' || typeof item.modelId !== 'string' ||
-          typeof item.summary !== 'string' || !item.sourceId.trim() || !item.modelId.trim()) {
+      if (
+        typeof item.sourceId !== 'string' ||
+        typeof item.modelId !== 'string' ||
+        typeof item.summary !== 'string' ||
+        !item.sourceId.trim() ||
+        !item.modelId.trim()
+      ) {
         throw new Error('invalid-memory-provenance');
       }
-      if (!Number.isFinite(item.observedAt) || item.observedAt < 0 ||
-          !Number.isFinite(item.confidence) || item.confidence < 0 || item.confidence > 1) {
+      if (
+        !Number.isFinite(item.observedAt) ||
+        item.observedAt < 0 ||
+        !Number.isFinite(item.confidence) ||
+        item.confidence < 0 ||
+        item.confidence > 1
+      ) {
         throw new Error('invalid-memory-evidence');
       }
       const summary = item.summary.trim().slice(0, this.policy.maxSummaryLength);
@@ -73,8 +103,12 @@ export class NeuralMemoryIndex {
       return Object.freeze({ ...item, summary });
     });
     const memory: EpisodicMemory = Object.freeze({
-      id: input.id, sessionId: input.sessionId, topicId: input.topicId,
-      evidence: Object.freeze(evidence), status: 'candidate', createdAt: input.now ?? Date.now(),
+      id: input.id,
+      sessionId: input.sessionId,
+      topicId: input.topicId,
+      evidence: Object.freeze(evidence),
+      status: 'candidate',
+      createdAt: input.now ?? Date.now(),
     });
     this.#items.set(memory.id, memory);
     this.#trim();
@@ -89,7 +123,9 @@ export class NeuralMemoryIndex {
     }
     if (!note.trim()) throw new Error('verification-note-required');
     const verified: EpisodicMemory = Object.freeze({
-      ...item, status: 'verified', verifiedAt: now,
+      ...item,
+      status: 'verified',
+      verifiedAt: now,
       verificationNote: note.trim().slice(0, 500),
     });
     this.#items.set(id, verified);
@@ -100,7 +136,9 @@ export class NeuralMemoryIndex {
     const item = this.#require(id);
     if (item.status !== 'candidate') throw new Error('memory-not-candidate');
     const rejected: EpisodicMemory = Object.freeze({
-      ...item, status: 'rejected', verificationNote: note.trim().slice(0, 500),
+      ...item,
+      status: 'rejected',
+      verificationNote: note.trim().slice(0, 500),
     });
     this.#items.set(id, rejected);
     return rejected;
@@ -109,16 +147,23 @@ export class NeuralMemoryIndex {
   /** Retrieval defaults to trusted memories only; candidates require explicit opt-in. */
   retrieve(topicId: string, includeCandidates = false): EpisodicMemory[] {
     return [...this.#items.values()]
-      .filter((item) => item.topicId === topicId &&
-        (item.status === 'verified' || (includeCandidates && item.status === 'candidate')))
+      .filter(
+        (item) =>
+          item.topicId === topicId &&
+          (item.status === 'verified' || (includeCandidates && item.status === 'candidate')),
+      )
       .sort((a, b) => (b.verifiedAt ?? b.createdAt) - (a.verifiedAt ?? a.createdAt));
   }
 
-  get(id: string): EpisodicMemory | undefined { return this.#items.get(id); }
+  get(id: string): EpisodicMemory | undefined {
+    return this.#items.get(id);
+  }
   list(): EpisodicMemory[] {
     return [...this.#items.values()].sort((a, b) => b.createdAt - a.createdAt);
   }
-  get size(): number { return this.#items.size; }
+  get size(): number {
+    return this.#items.size;
+  }
 
   #require(id: string): EpisodicMemory {
     const item = this.#items.get(id);

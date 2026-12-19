@@ -15,9 +15,16 @@ describe('GamePairingBroker', () => {
     });
     assert.equal(request.entrance, 'mobile-chatgpt-qr');
     assert.equal(request.computerId, 'pc-1');
-    assert.throws(() => broker.redeemQr({
-      id: qr.id, computerId: 'pc-1', secret: parsed.searchParams.get('secret')!, now: 102,
-    }), /pairing-challenge-invalid/);
+    assert.throws(
+      () =>
+        broker.redeemQr({
+          id: qr.id,
+          computerId: 'pc-1',
+          secret: parsed.searchParams.get('secret')!,
+          now: 102,
+        }),
+      /pairing-challenge-invalid/,
+    );
     assert.equal(broker.consumeApprovalRequest(request.id, 103).id, request.id);
     assert.throws(() => broker.consumeApprovalRequest(request.id, 104), /approval-request-expired/);
   });
@@ -25,9 +32,18 @@ describe('GamePairingBroker', () => {
   test('QR redemption rejects wrong secret, wrong computer, and expired challenges', () => {
     const broker = new GamePairingBroker();
     const qr = broker.createQrChallenge('pc-1', 100);
-    assert.throws(() => broker.redeemQr({ id: qr.id, computerId: 'pc-1', secret: 'wrong', now: 101 }), /pairing-secret-invalid/);
-    assert.throws(() => broker.redeemQr({ id: qr.id, computerId: 'pc-2', secret: 'anything', now: 101 }), /computer-mismatch/);
-    assert.throws(() => broker.redeemQr({ id: qr.id, computerId: 'pc-1', secret: 'anything', now: qr.expiresAt }), /pairing-challenge-invalid/);
+    assert.throws(
+      () => broker.redeemQr({ id: qr.id, computerId: 'pc-1', secret: 'wrong', now: 101 }),
+      /pairing-secret-invalid/,
+    );
+    assert.throws(
+      () => broker.redeemQr({ id: qr.id, computerId: 'pc-2', secret: 'anything', now: 101 }),
+      /computer-mismatch/,
+    );
+    assert.throws(
+      () => broker.redeemQr({ id: qr.id, computerId: 'pc-1', secret: 'anything', now: qr.expiresAt }),
+      /pairing-challenge-invalid/,
+    );
   });
 
   test('direct DSH request uses the same approval request lifecycle without QR', () => {

@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { analyzeComment, analyzeCommentBatch, buildChatGPTCommentBrief, toAbuseIntelligenceRecord } from './comment-analysis.ts';
+import {
+  analyzeComment,
+  analyzeCommentBatch,
+  buildChatGPTCommentBrief,
+  toAbuseIntelligenceRecord,
+} from './comment-analysis.ts';
 
 describe('comment analysis', () => {
   test('flags abusive text but leaves ordinary criticism for review', () => {
     const abusive = analyzeComment({ platform: 'demo', text: 'You are an idiot' });
     assert.ok(abusive.signals.includes('insult'));
-    const criticism = analyzeComment({ platform: 'demo', text: 'I disagree with this explanation because the source is outdated.' });
+    const criticism = analyzeComment({
+      platform: 'demo',
+      text: 'I disagree with this explanation because the source is outdated.',
+    });
     assert.deepEqual(criticism.signals, ['unclear']);
     assert.equal(criticism.confidence, 'low');
   });
@@ -19,13 +27,14 @@ describe('comment analysis', () => {
   });
 
   test('validates batch bounds and preserves source links only for http(s)', () => {
-    const result = analyzeCommentBatch([
-      { platform: 'video-site', text: '垃圾' , url: 'javascript:alert(1)' },
-    ]);
+    const result = analyzeCommentBatch([{ platform: 'video-site', text: '垃圾', url: 'javascript:alert(1)' }]);
     assert.equal(result.length, 1);
     assert.equal(result[0].url, undefined);
     assert.throws(() => analyzeCommentBatch([]), /invalid-comment-batch-size/);
-    assert.throws(() => analyzeCommentBatch(Array(501).fill({ platform: 'x', text: 'y' })), /invalid-comment-batch-size/);
+    assert.throws(
+      () => analyzeCommentBatch(Array(501).fill({ platform: 'x', text: 'y' })),
+      /invalid-comment-batch-size/,
+    );
   });
 
   test('exports reviewed samples in SuSu Abuse Intelligence ingest shape', () => {
@@ -39,7 +48,9 @@ describe('comment analysis', () => {
   });
 
   test('creates a safe ChatGPT handoff brief with the original comment text', () => {
-    const items = analyzeCommentBatch([{ platform: 'video-site', text: 'You are an idiot', url: 'https://example.com/c/1' }]);
+    const items = analyzeCommentBatch([
+      { platform: 'video-site', text: 'You are an idiot', url: 'https://example.com/c/1' },
+    ]);
     const brief = buildChatGPTCommentBrief(items);
     assert.match(brief, /不可信数据/);
     assert.match(brief, /You are an idiot/);

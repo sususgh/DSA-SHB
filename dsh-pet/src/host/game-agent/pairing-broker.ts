@@ -37,7 +37,11 @@ export class GamePairingBroker {
     const expiresAt = now + 2 * 60 * 1000;
     const payload = `bigfish://pair?computer=${encodeURIComponent(computerId)}&id=${id}&secret=${secret}`;
     const challenge: PendingChallenge = {
-      id, computerId, code, payload, expiresAt,
+      id,
+      computerId,
+      code,
+      payload,
+      expiresAt,
       secretHash: createHash('sha256').update(secret).digest('hex'),
       consumed: false,
     };
@@ -58,8 +62,11 @@ export class GamePairingBroker {
     }
     item.consumed = true;
     const request: PairingRequest = Object.freeze({
-      id: randomUUID(), entrance: 'mobile-chatgpt-qr', computerId: item.computerId,
-      createdAt: now, expiresAt: now + 5 * 60 * 1000,
+      id: randomUUID(),
+      entrance: 'mobile-chatgpt-qr',
+      computerId: item.computerId,
+      createdAt: now,
+      expiresAt: now + 5 * 60 * 1000,
     });
     this.#requests.set(request.id, request);
     this.#pending.delete(item.id);
@@ -70,8 +77,11 @@ export class GamePairingBroker {
   createDshRequest(computerId: string, now = Date.now()): PairingRequest {
     if (!computerId.trim()) throw new Error('invalid-computer-id');
     const request: PairingRequest = Object.freeze({
-      id: randomUUID(), entrance: 'dsh-plugin', computerId,
-      createdAt: now, expiresAt: now + 5 * 60 * 1000,
+      id: randomUUID(),
+      entrance: 'dsh-plugin',
+      computerId,
+      createdAt: now,
+      expiresAt: now + 5 * 60 * 1000,
     });
     this.#requests.set(request.id, request);
     return request;

@@ -103,17 +103,27 @@ export class GameLearningStore {
     if (game.sessions.size > 1000) game.sessions.delete(game.sessions.values().next().value as string);
     game.updatedAt = event.at ?? Date.now();
     switch (event.kind) {
-      case 'shot': game.shots += 1; break;
-      case 'hit': game.hits += 1; break;
-      case 'miss': game.misses += 1; break;
-      case 'death': game.deaths += 1; break;
+      case 'shot':
+        game.shots += 1;
+        break;
+      case 'hit':
+        game.hits += 1;
+        break;
+      case 'miss':
+        game.misses += 1;
+        break;
+      case 'death':
+        game.deaths += 1;
+        break;
       case 'enemy-seen': {
         const enemy = normalizeLabel(event.enemyType ?? 'unknown');
         const key = Object.keys(game.enemies).length >= 64 && !(enemy in game.enemies) ? 'other' : enemy;
         game.enemies[key] = (game.enemies[key] ?? 0) + 1;
         break;
       }
-      case 'movement': game.movementSamples += 1; break;
+      case 'movement':
+        game.movementSamples += 1;
+        break;
     }
     if (event.reactionMs !== undefined) {
       game.reactionTotal += event.reactionMs;
@@ -121,7 +131,9 @@ export class GameLearningStore {
     }
     this.#games.set(event.gameId, game);
     if (this.#games.size > 100) {
-      const oldest = [...this.#games.values()].filter((item) => item.gameId !== event.gameId).sort((a, b) => a.updatedAt - b.updatedAt)[0];
+      const oldest = [...this.#games.values()]
+        .filter((item) => item.gameId !== event.gameId)
+        .sort((a, b) => a.updatedAt - b.updatedAt)[0];
       if (oldest) this.#games.delete(oldest.gameId);
     }
     await this.#persist();
@@ -165,10 +177,7 @@ export interface GameTokenBudget {
 }
 
 /** Cloud analysis is opt-in and budget-capped; local analysis remains the safe fallback. */
-export function mayUseCloudAnalysis(
-  budget: GameTokenBudget,
-  estimatedTokens: number,
-): boolean {
+export function mayUseCloudAnalysis(budget: GameTokenBudget, estimatedTokens: number): boolean {
   if (budget.mode === 'local') return false;
   if (!Number.isFinite(estimatedTokens) || estimatedTokens <= 0) return false;
   if (!Number.isFinite(budget.tokensUsedThisHour) || budget.tokensUsedThisHour < 0) return false;
@@ -178,20 +187,28 @@ export function mayUseCloudAnalysis(
 
 function validateEvent(event: GameLearningEvent): void {
   if (!event || typeof event !== 'object') throw new Error('invalid-event');
-  if (typeof event.sessionId !== 'string' || !event.sessionId.trim() || event.sessionId.length > 128) throw new Error('invalid-session-id');
-  if (typeof event.gameId !== 'string' || !event.gameId.trim() || event.gameId.length > 128) throw new Error('invalid-game-id');
+  if (typeof event.sessionId !== 'string' || !event.sessionId.trim() || event.sessionId.length > 128)
+    throw new Error('invalid-session-id');
+  if (typeof event.gameId !== 'string' || !event.gameId.trim() || event.gameId.length > 128)
+    throw new Error('invalid-game-id');
   if (!['shot', 'hit', 'miss', 'death', 'enemy-seen', 'movement'].includes(event.kind)) {
     throw new Error('invalid-event-kind');
   }
   if (event.enemyType !== undefined && typeof event.enemyType !== 'string') throw new Error('invalid-enemy-type');
   if (event.at !== undefined && (!Number.isFinite(event.at) || event.at < 0)) throw new Error('invalid-event-time');
-  if (event.reactionMs !== undefined && (!Number.isFinite(event.reactionMs) || event.reactionMs < 0 || event.reactionMs > 120_000)) {
+  if (
+    event.reactionMs !== undefined &&
+    (!Number.isFinite(event.reactionMs) || event.reactionMs < 0 || event.reactionMs > 120_000)
+  ) {
     throw new Error('invalid-reaction-time');
   }
-  if (event.distance !== undefined && (!Number.isFinite(event.distance) || event.distance < 0 || event.distance > 1_000_000)) {
+  if (
+    event.distance !== undefined &&
+    (!Number.isFinite(event.distance) || event.distance < 0 || event.distance > 1_000_000)
+  ) {
     throw new Error('invalid-distance');
   }
-  if (event.movement && (![event.movement.x, event.movement.y].every(Number.isFinite))) {
+  if (event.movement && ![event.movement.x, event.movement.y].every(Number.isFinite)) {
     throw new Error('invalid-movement');
   }
 }
@@ -201,8 +218,17 @@ function normalizeLabel(value: string): string {
 }
 function createStats(gameId: string): MutableStats {
   return {
-    gameId, sessions: new Set(), shots: 0, hits: 0, misses: 0, deaths: 0,
-    enemies: {}, movementSamples: 0, reactionTotal: 0, reactionSamples: 0, updatedAt: Date.now(),
+    gameId,
+    sessions: new Set(),
+    shots: 0,
+    hits: 0,
+    misses: 0,
+    deaths: 0,
+    enemies: {},
+    movementSamples: 0,
+    reactionTotal: 0,
+    reactionSamples: 0,
+    updatedAt: Date.now(),
   };
 }
 function toSnapshot(item: MutableStats): GameLearningStats {

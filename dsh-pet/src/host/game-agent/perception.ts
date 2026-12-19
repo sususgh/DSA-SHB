@@ -93,8 +93,14 @@ export function validateVisionFrame(frame: VisionFrame): void {
   if (!(frame.data instanceof Uint8Array) || frame.data.byteLength === 0 || frame.data.byteLength > 8 * 1024 * 1024) {
     throw new Error('invalid-vision-frame-size');
   }
-  if (!Number.isInteger(frame.width) || !Number.isInteger(frame.height) ||
-      frame.width < 1 || frame.height < 1 || frame.width > 3840 || frame.height > 2160) {
+  if (
+    !Number.isInteger(frame.width) ||
+    !Number.isInteger(frame.height) ||
+    frame.width < 1 ||
+    frame.height < 1 ||
+    frame.width > 3840 ||
+    frame.height > 2160
+  ) {
     throw new Error('invalid-vision-frame-dimensions');
   }
 }
@@ -103,16 +109,17 @@ export function validateAudioChunk(chunk: AudioChunk): void {
   if (!chunk.sessionId) throw new Error('invalid-audio-session');
   if (![16000, 24000, 44100, 48000].includes(chunk.sampleRate)) throw new Error('unsupported-audio-sample-rate');
   if (![1, 2].includes(chunk.channels)) throw new Error('unsupported-audio-channel-count');
-  if (!(chunk.pcm instanceof Int16Array) || chunk.pcm.length === 0 ||
-      chunk.pcm.length > chunk.sampleRate * chunk.channels * 5) {
+  if (
+    !(chunk.pcm instanceof Int16Array) ||
+    chunk.pcm.length === 0 ||
+    chunk.pcm.length > chunk.sampleRate * chunk.channels * 5
+  ) {
     throw new Error('invalid-audio-chunk-duration');
   }
 }
 
 /** Compact verified observations for learning; raw media is not retained by this contract. */
-export function toPerceptionMemory(
-  observation: VisionObservation | AudioObservation,
-): Record<string, unknown> {
+export function toPerceptionMemory(observation: VisionObservation | AudioObservation): Record<string, unknown> {
   if ('entities' in observation) {
     return {
       modality: 'vision',

@@ -20,14 +20,16 @@ function jsonObject(result: RouteResult | undefined): Record<string, unknown> {
   return asRecord(result.obj);
 }
 
-const evidence = [{
-  modality: 'vision' as const,
-  sourceId: 'frame-1',
-  observedAt: 100,
-  modelId: 'vision-chat',
-  confidence: 0.96,
-  summary: 'A moving object is visible.',
-}];
+const evidence = [
+  {
+    modality: 'vision' as const,
+    sourceId: 'frame-1',
+    observedAt: 100,
+    modelId: 'vision-chat',
+    confidence: 0.96,
+    summary: 'A moving object is visible.',
+  },
+];
 
 describe('BigFish neural memory routes', () => {
   test('candidate creation requires explicit verification before trusted retrieval', async () => {
@@ -45,18 +47,30 @@ describe('BigFish neural memory routes', () => {
         return handleNeuralMemoryRoutes(deps, input);
       };
 
-      const created = await call('neural-memory/candidates', 'POST', JSON.stringify({
-        id: 'm1', sessionId: 's1', topicId: 'game-1', evidence,
-      }));
+      const created = await call(
+        'neural-memory/candidates',
+        'POST',
+        JSON.stringify({
+          id: 'm1',
+          sessionId: 's1',
+          topicId: 'game-1',
+          evidence,
+        }),
+      );
       assert.equal(created?.kind, 'json');
       assert.equal(asRecord(jsonObject(created).memory).status, 'candidate');
 
       const hidden = await call('neural-memory', 'GET');
       assert.equal((jsonObject(hidden).memories as unknown[]).length, 0);
 
-      const verified = await call('neural-memory/verify', 'POST', JSON.stringify({
-        id: 'm1', note: 'Checked by the user against the game replay.',
-      }));
+      const verified = await call(
+        'neural-memory/verify',
+        'POST',
+        JSON.stringify({
+          id: 'm1',
+          note: 'Checked by the user against the game replay.',
+        }),
+      );
       assert.equal(asRecord(jsonObject(verified).memory).status, 'verified');
 
       const visible = await call('neural-memory', 'GET');

@@ -1,10 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import {
-  NeuralMemoryIndex,
-  type EpisodicMemory,
-  type MemoryEvidence,
-} from './neural-memory.ts';
+import { NeuralMemoryIndex, type EpisodicMemory, type MemoryEvidence } from './neural-memory.ts';
 
 interface PersistedNeuralMemory {
   version: 1;
@@ -72,7 +68,11 @@ export class NeuralMemoryStore {
         now: item.createdAt,
       });
       if (item.status === 'verified') {
-        this.#index.verify(item.id, item.verificationNote ?? 'restored verified memory', item.verifiedAt ?? item.createdAt);
+        this.#index.verify(
+          item.id,
+          item.verificationNote ?? 'restored verified memory',
+          item.verifiedAt ?? item.createdAt,
+        );
       } else if (item.status === 'rejected') {
         this.#index.reject(item.id, item.verificationNote ?? 'restored rejected memory');
       } else if (item.status !== 'candidate') {
@@ -112,10 +112,13 @@ export class NeuralMemoryStore {
 
   async list(options: { topicId?: string; includeCandidates?: boolean } = {}): Promise<EpisodicMemory[]> {
     await this.load();
-    return this.#index.list().filter((item) =>
-      (!options.topicId || item.topicId === options.topicId) &&
-      (options.includeCandidates === true || item.status === 'verified'),
-    );
+    return this.#index
+      .list()
+      .filter(
+        (item) =>
+          (!options.topicId || item.topicId === options.topicId) &&
+          (options.includeCandidates === true || item.status === 'verified'),
+      );
   }
 
   async retrieve(topicId: string): Promise<EpisodicMemory[]> {

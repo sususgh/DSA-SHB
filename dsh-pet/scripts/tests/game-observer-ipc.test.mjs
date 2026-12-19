@@ -11,7 +11,9 @@ function fixture() {
   const win = {
     webContents: {
       id: sender.id,
-      send(channel, payload) { sent.push({ channel, payload }); },
+      send(channel, payload) {
+        sent.push({ channel, payload });
+      },
     },
     isDestroyed: () => false,
   };
@@ -19,7 +21,11 @@ function fixture() {
     fromWebContents: (candidate) => (candidate === sender ? win : null),
     getAllWindows: () => [win],
   };
-  const ipcMain = { handle(channel, fn) { handlers.set(channel, fn); } };
+  const ipcMain = {
+    handle(channel, fn) {
+      handlers.set(channel, fn);
+    },
+  };
   const thumbnail = {
     isEmpty: () => false,
     getSize: () => ({ width: 320, height: 180 }),
@@ -32,7 +38,12 @@ function fixture() {
   };
   const petWindows = { state: { windows: new Map([['main', win]]) } };
   const lifecycle = registerGameObserverIpc({
-    ipcMain, BrowserWindow, desktopCapturer, petWindows, platform: 'win32', isCapabilityEnabled: () => true,
+    ipcMain,
+    BrowserWindow,
+    desktopCapturer,
+    petWindows,
+    platform: 'win32',
+    isCapabilityEnabled: () => true,
   });
   return { handlers, sender, sent, lifecycle };
 }
@@ -43,9 +54,20 @@ test('game observer IPC refuses capture until screen permission is granted', asy
   const handlers = new Map();
   const sender = f.sender;
   const win = { webContents: { id: sender.id, send() {} }, isDestroyed: () => false };
-  const BrowserWindow = { fromWebContents: (candidate) => (candidate === sender ? win : null), getAllWindows: () => [win] };
-  const ipcMain = { handle(channel, fn) { handlers.set(channel, fn); } };
-  const desktopCapturer = { async getSources() { return []; } };
+  const BrowserWindow = {
+    fromWebContents: (candidate) => (candidate === sender ? win : null),
+    getAllWindows: () => [win],
+  };
+  const ipcMain = {
+    handle(channel, fn) {
+      handlers.set(channel, fn);
+    },
+  };
+  const desktopCapturer = {
+    async getSources() {
+      return [];
+    },
+  };
   const petWindows = { state: { windows: new Map([['main', win]]) } };
   const lifecycle = registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petWindows, platform: 'win32' });
   await assert.rejects(handlers.get('pet:game-list-windows')({ sender }), /game-observer-screen-permission-required/);
@@ -56,11 +78,13 @@ test('game observer IPC refuses capture until screen permission is granted', asy
 test('game observer IPC lists only sanitized window metadata', async () => {
   const f = fixture();
   const windows = await f.handlers.get('pet:game-list-windows')({ sender: f.sender });
-  assert.deepEqual(windows, [{
-    id: 'window:7:0',
-    name: 'Test Game',
-    thumbnailAvailable: true,
-  }]);
+  assert.deepEqual(windows, [
+    {
+      id: 'window:7:0',
+      name: 'Test Game',
+      thumbnailAvailable: true,
+    },
+  ]);
   f.lifecycle.stop();
 });
 

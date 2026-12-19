@@ -7,7 +7,10 @@ describe('TinyFish MCP client configuration', () => {
     assert.throws(() => new TinyFishMcpClient({ endpoint: 'file:///tmp/mcp' }), /invalid-endpoint-protocol/);
   });
   test('rejects unreasonable timeouts', () => {
-    assert.throws(() => new TinyFishMcpClient({ endpoint: 'http://127.0.0.1:8766/mcp', timeoutMs: 10 }), /invalid-timeout/);
+    assert.throws(
+      () => new TinyFishMcpClient({ endpoint: 'http://127.0.0.1:8766/mcp', timeoutMs: 10 }),
+      /invalid-timeout/,
+    );
   });
   test('accepts a self-hosted HTTP endpoint', () => {
     assert.doesNotThrow(() => new TinyFishMcpClient({ endpoint: 'http://127.0.0.1:8766/mcp' }));

@@ -12,7 +12,7 @@ function parseObject(body: string | undefined): Record<string, unknown> | null {
   if (body === undefined) return null;
   try {
     const value: unknown = JSON.parse(body);
-    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
     return null;
   }
@@ -54,15 +54,20 @@ export async function handleNeuralMemoryRoutes(
     if (typeof raw.id !== 'string' || typeof raw.note !== 'string') {
       return failResult('bad-request', '记忆 id 和审核说明不能为空');
     }
-    const item = rest === 'neural-memory/verify'
-      ? await deps.neuralMemory.verify(raw.id, raw.note, typeof raw.now === 'number' ? raw.now : Date.now())
-      : await deps.neuralMemory.reject(raw.id, raw.note);
+    const item =
+      rest === 'neural-memory/verify'
+        ? await deps.neuralMemory.verify(raw.id, raw.note, typeof raw.now === 'number' ? raw.now : Date.now())
+        : await deps.neuralMemory.reject(raw.id, raw.note);
     return okResult({ ok: true, memory: item });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message === 'memory-not-found') return failResult('memory-not-found', '找不到这条记忆');
-    if (message.startsWith('invalid-') || message.startsWith('empty-') ||
-        message.startsWith('memory-') || message === 'verification-note-required') {
+    if (
+      message.startsWith('invalid-') ||
+      message.startsWith('empty-') ||
+      message.startsWith('memory-') ||
+      message === 'verification-note-required'
+    ) {
       return failResult('bad-request', '记忆内容或审核状态不符合要求');
     }
     deps.log.warn('[dsh-pet] 神经记忆读写失败：' + message);

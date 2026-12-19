@@ -7,7 +7,14 @@
  */
 const { createGameObserver } = require('../game-observer.js');
 
-function registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petWindows, platform = process.platform, isCapabilityEnabled = () => false }) {
+function registerGameObserverIpc({
+  ipcMain,
+  BrowserWindow,
+  desktopCapturer,
+  petWindows,
+  platform = process.platform,
+  isCapabilityEnabled = () => false,
+}) {
   let ownerWebContentsId = null;
   let ownerDestroyedHandler = null;
 
@@ -16,8 +23,8 @@ function registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petW
     platform,
     onFrame(frame) {
       if (ownerWebContentsId === null) return;
-      const owner = BrowserWindow.getAllWindows().find((win) =>
-        !win.isDestroyed() && win.webContents.id === ownerWebContentsId,
+      const owner = BrowserWindow.getAllWindows().find(
+        (win) => !win.isDestroyed() && win.webContents.id === ownerWebContentsId,
       );
       if (!owner) {
         observer.stop('owner-unavailable');
@@ -27,8 +34,8 @@ function registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petW
     },
     onState(state) {
       if (ownerWebContentsId === null) return;
-      const owner = BrowserWindow.getAllWindows().find((win) =>
-        !win.isDestroyed() && win.webContents.id === ownerWebContentsId,
+      const owner = BrowserWindow.getAllWindows().find(
+        (win) => !win.isDestroyed() && win.webContents.id === ownerWebContentsId,
       );
       owner?.webContents.send('pet:game-observer-state', state);
     },

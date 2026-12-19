@@ -10,7 +10,13 @@ describe('universal comment scanner registry', () => {
   });
   test('deduplicates repeated comments across multiple scan passes', () => {
     const first = [{ id: '1', platform: 'forum', text: 'first comment' }];
-    const second = [{ id: '1', platform: 'forum', text: 'first comment' }, { id: '2', platform: 'forum', text: 'second comment' }];
-    assert.deepEqual(mergeCommentScans(first, second).map((x) => x.id), ['1', '2']);
+    const second = [
+      { id: '1', platform: 'forum', text: 'first comment' },
+      { id: '2', platform: 'forum', text: 'second comment' },
+    ];
+    assert.deepEqual(
+      mergeCommentScans(first, second).map((x) => x.id),
+      ['1', '2'],
+    );
   });
 });

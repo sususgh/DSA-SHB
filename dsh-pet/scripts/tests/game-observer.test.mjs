@@ -4,7 +4,8 @@ import { createGameObserver, clampInterval } from '../../runtime/electron-helper
 
 function fakeSource(id = 'window:1', name = 'Test Game') {
   return {
-    id, name,
+    id,
+    name,
     thumbnail: {
       isEmpty: () => false,
       getSize: () => ({ width: 640, height: 360 }),
@@ -18,7 +19,12 @@ describe('game observer', () => {
     let request;
     const observer = createGameObserver({
       platform: 'win32',
-      desktopCapturer: { getSources: async (options) => { request = options; return [fakeSource()]; } },
+      desktopCapturer: {
+        getSources: async (options) => {
+          request = options;
+          return [fakeSource()];
+        },
+      },
     });
     assert.deepEqual(await observer.listWindows(), [{ id: 'window:1', name: 'Test Game', thumbnailAvailable: true }]);
     assert.deepEqual(request.types, ['window']);
@@ -31,7 +37,10 @@ describe('game observer', () => {
       platform: 'win32',
       desktopCapturer: { getSources: async () => [fakeSource(), fakeSource('window:2', 'Other')] },
       onFrame: (frame) => frames.push(frame),
-      setTimer: (fn) => { callback = fn; return { unref() {} }; },
+      setTimer: (fn) => {
+        callback = fn;
+        return { unref() {} };
+      },
       clearTimer: () => {},
     });
     observer.start({ sourceId: 'window:2', interval: 500 });

@@ -7,11 +7,31 @@
 
 (function installBigFishControls() {
   const CAPABILITIES = [
-    { name: 'screenObservation', label: '视觉观察', detail: '手动截屏、选择游戏窗口并查看实时预览。画面只在内存中短暂传递。', active: true },
+    {
+      name: 'screenObservation',
+      label: '视觉观察',
+      detail: '手动截屏、选择游戏窗口并查看实时预览。画面只在内存中短暂传递。',
+      active: true,
+    },
     { name: 'microphone', label: '麦克风 / 听觉输入', detail: '允许使用现有按住说话与语音识别功能。', active: true },
-    { name: 'systemAudio', label: '系统声音识别', detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。', active: true },
-    { name: 'backgroundLearning', label: '后台学习', detail: '仅把已校验的结构化游戏事件写成待审核记忆候选；每 10 秒续租，helper 关闭后 30 秒自动失效。', active: true },
-    { name: 'inputControl', label: '键鼠行动', detail: '仅对你选择且当前位于前台的 Windows 游戏窗口发送白名单按键或鼠标点击；控制租约最长 5 秒。', active: true },
+    {
+      name: 'systemAudio',
+      label: '系统声音识别',
+      detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。',
+      active: true,
+    },
+    {
+      name: 'backgroundLearning',
+      label: '后台学习',
+      detail: '仅把已校验的结构化游戏事件写成待审核记忆候选；每 10 秒续租，helper 关闭后 30 秒自动失效。',
+      active: true,
+    },
+    {
+      name: 'inputControl',
+      label: '键鼠行动',
+      detail: '仅对你选择且当前位于前台的 Windows 游戏窗口发送白名单按键或鼠标点击；控制租约最长 5 秒。',
+      active: true,
+    },
   ];
 
   function make(tag, className, text) {
@@ -111,7 +131,7 @@
       '.dsh-pet-bigfish-panel textarea{min-height:64px;resize:vertical}',
       '.dsh-pet-bigfish-panel .bf-memory-card{padding:8px;margin:7px 0;border:1px solid #e1e6ec;border-radius:9px;background:#fafbfd}',
       '.dsh-pet-bigfish-panel .bf-memory-card strong{display:block}',
-      '.dsh-pet-bigfish-panel .bf-memory-card small{display:block;color:#697380;overflow-wrap:anywhere}'
+      '.dsh-pet-bigfish-panel .bf-memory-card small{display:block;color:#697380;overflow-wrap:anywhere}',
     ].join('');
     document.head.appendChild(style);
   }
@@ -153,7 +173,9 @@
           control.addEventListener('click', async () => {
             try {
               if (item.name === 'screenObservation' && control.getAttribute('aria-pressed') === 'true') {
-                try { await window.petBridge.stopGameObserver(); } catch (_) {}
+                try {
+                  await window.petBridge.stopGameObserver();
+                } catch (_) {}
               }
               const current = await window.petBridge.getBigFishStatus();
               const enabled = current.capabilities[item.name] !== true;
@@ -164,7 +186,7 @@
                 else await stopLearningHeartbeat();
               }
             } catch (error) {
-              statusLine.textContent = '权限更新失败：' + String(error && error.message || error);
+              statusLine.textContent = '权限更新失败：' + String((error && error.message) || error);
             }
           });
         }
@@ -198,7 +220,13 @@
       panel.appendChild(gameState);
 
       panel.appendChild(make('div', 'bf-section', '行动神经 · Windows 键鼠控制'));
-      panel.appendChild(make('p', 'bf-muted', '先在上方选择游戏窗口并开启“键鼠行动”授权，再启动 5 秒控制租约。操作前请手动把游戏窗口置于前台；窗口失去前台焦点时，系统会拒绝输入。'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '先在上方选择游戏窗口并开启“键鼠行动”授权，再启动 5 秒控制租约。操作前请手动把游戏窗口置于前台；窗口失去前台焦点时，系统会拒绝输入。',
+        ),
+      );
       const inputActions = make('div', 'bf-actions');
       const inputStart = button('启动 5 秒控制');
       const inputStop = button('紧急停止', 'bf-danger');
@@ -211,8 +239,14 @@
         const control = button(key);
         control.disabled = true;
         control.addEventListener('click', async () => {
-          try { await window.petBridge.tapBigFishKey(key); inputState.textContent = '已发送 ' + key + '；每次按键都会重新校验目标窗口前台状态。'; }
-          catch (error) { inputLeaseActive = false; syncInputControls(); inputState.textContent = '按键被拒绝：' + String(error && error.message || error); }
+          try {
+            await window.petBridge.tapBigFishKey(key);
+            inputState.textContent = '已发送 ' + key + '；每次按键都会重新校验目标窗口前台状态。';
+          } catch (error) {
+            inputLeaseActive = false;
+            syncInputControls();
+            inputState.textContent = '按键被拒绝：' + String((error && error.message) || error);
+          }
         });
         inputKeyButtons.set(key, control);
         inputKeys.appendChild(control);
@@ -221,29 +255,54 @@
       const inputState = make('div', 'bf-muted', '键鼠控制尚未启动。');
       panel.appendChild(inputState);
       const syncInputControls = () => {
-        inputStart.disabled = !gameSelect.value || capabilityButtons.get('inputControl')?.getAttribute('aria-pressed') !== 'true' || inputLeaseActive;
+        inputStart.disabled =
+          !gameSelect.value ||
+          capabilityButtons.get('inputControl')?.getAttribute('aria-pressed') !== 'true' ||
+          inputLeaseActive;
         inputStop.disabled = !inputLeaseActive;
         inputClick.disabled = !inputLeaseActive;
         for (const control of inputKeyButtons.values()) control.disabled = !inputLeaseActive;
       };
       inputStart.addEventListener('click', async () => {
-        if (!gameSelect.value) { inputState.textContent = '请先刷新并选择游戏窗口。'; return; }
+        if (!gameSelect.value) {
+          inputState.textContent = '请先刷新并选择游戏窗口。';
+          return;
+        }
         try {
           const lease = await window.petBridge.startBigFishInput({ sourceId: gameSelect.value });
           inputLeaseActive = lease.state === 'active';
           syncInputControls();
-          inputState.textContent = '控制租约已开启：' + lease.target + '，最长 ' + lease.leaseMs + ' 毫秒。请保持该游戏窗口在前台。';
-        } catch (error) { inputLeaseActive = false; syncInputControls(); inputState.textContent = '启动控制失败：' + String(error && error.message || error); }
+          inputState.textContent =
+            '控制租约已开启：' + lease.target + '，最长 ' + lease.leaseMs + ' 毫秒。请保持该游戏窗口在前台。';
+        } catch (error) {
+          inputLeaseActive = false;
+          syncInputControls();
+          inputState.textContent = '启动控制失败：' + String((error && error.message) || error);
+        }
       });
       inputStop.addEventListener('click', async () => {
-        try { await window.petBridge.stopBigFishInput(); } catch (_) {}
-        inputLeaseActive = false; syncInputControls(); inputState.textContent = '已紧急停止键鼠控制。';
+        try {
+          await window.petBridge.stopBigFishInput();
+        } catch (_) {}
+        inputLeaseActive = false;
+        syncInputControls();
+        inputState.textContent = '已紧急停止键鼠控制。';
       });
       inputClick.addEventListener('click', async () => {
-        try { await window.petBridge.clickBigFishTarget(); inputState.textContent = '已在当前光标位置发送左键点击。'; }
-        catch (error) { inputLeaseActive = false; syncInputControls(); inputState.textContent = '鼠标点击被拒绝：' + String(error && error.message || error); }
+        try {
+          await window.petBridge.clickBigFishTarget();
+          inputState.textContent = '已在当前光标位置发送左键点击。';
+        } catch (error) {
+          inputLeaseActive = false;
+          syncInputControls();
+          inputState.textContent = '鼠标点击被拒绝：' + String((error && error.message) || error);
+        }
       });
-      gameSelect.addEventListener('change', () => { if (inputLeaseActive) void window.petBridge.stopBigFishInput().catch(() => {}); inputLeaseActive = false; syncInputControls(); });
+      gameSelect.addEventListener('change', () => {
+        if (inputLeaseActive) void window.petBridge.stopBigFishInput().catch(() => {});
+        inputLeaseActive = false;
+        syncInputControls();
+      });
 
       panel.appendChild(make('div', 'bf-section', '听觉神经 · 语音交互'));
       const micActions = make('div', 'bf-actions');
@@ -254,7 +313,13 @@
       panel.appendChild(make('p', 'bf-muted', '语音识别结果进入现有对话框，由你确认后再发送。'));
 
       panel.appendChild(make('div', 'bf-section', '系统听觉 · 5 秒音频识别'));
-      panel.appendChild(make('p', 'bf-muted', '仅支持 Windows。选择显示器音频源后，手动采集 5 秒并调用已配置的语音识别服务；不会持续监听。'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '仅支持 Windows。选择显示器音频源后，手动采集 5 秒并调用已配置的语音识别服务；不会持续监听。',
+        ),
+      );
       const audioActions = make('div', 'bf-actions');
       const refreshAudioSources = button('刷新音频源');
       const captureAudio = button('识别 5 秒系统声音', 'bf-primary');
@@ -292,10 +357,23 @@
       panel.appendChild(memoryReviewNote);
       const memoryList = make('div', 'bf-muted', '正在读取记忆…');
       panel.appendChild(memoryList);
-      this.bigFishMemoryElements = { memoryTopic, memorySummary, memoryAdd, memoryRefresh, memoryReviewNote, memoryList };
+      this.bigFishMemoryElements = {
+        memoryTopic,
+        memorySummary,
+        memoryAdd,
+        memoryRefresh,
+        memoryReviewNote,
+        memoryList,
+      };
 
       panel.appendChild(make('div', 'bf-section', '其他神经模块'));
-      panel.appendChild(make('p', 'bf-muted', '后台学习只处理已提交的结构化游戏事件，不采集屏幕/麦克风、不调用云模型，也不会自动验证候选记忆。键鼠行动仍未接入。'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '后台学习只处理已提交的结构化游戏事件，不采集屏幕/麦克风、不调用云模型，也不会自动验证候选记忆。键鼠行动仍未接入。',
+        ),
+      );
 
       const stopAll = button('关闭全部已授权能力', 'bf-danger');
       panel.appendChild(stopAll);
@@ -306,9 +384,24 @@
       this.bigFishPanel = panel;
       this.bigFishPanelOpen = true;
       this.bigFishPanelElements = {
-        statusLine, capabilityButtons, captureButton, refreshWindows, gameSelect, startGame, stopGame,
-        analyzeGame, preview, gameState, startMic, stopMic, refreshAudioSources, captureAudio,
-        audioSourceSelect, audioTranscript, copyAudioTranscript, audioState,
+        statusLine,
+        capabilityButtons,
+        captureButton,
+        refreshWindows,
+        gameSelect,
+        startGame,
+        stopGame,
+        analyzeGame,
+        preview,
+        gameState,
+        startMic,
+        stopMic,
+        refreshAudioSources,
+        captureAudio,
+        audioSourceSelect,
+        audioTranscript,
+        copyAudioTranscript,
+        audioState,
       };
       this.syncInputBusy();
       this.setInteractive(true);
@@ -336,7 +429,8 @@
             body: JSON.stringify({ enabled: true }),
           });
           const payload = await response.json();
-          if (!response.ok || payload.ok === false) throw new Error(payload.message || 'learning-consent-renewal-failed');
+          if (!response.ok || payload.ok === false)
+            throw new Error(payload.message || 'learning-consent-renewal-failed');
         };
         try {
           await renew();
@@ -344,7 +438,7 @@
             void renew().catch(async (error) => {
               clearInterval(window.__bigFishLearningHeartbeat);
               window.__bigFishLearningHeartbeat = null;
-              statusLine.textContent = '后台学习授权续租失败，已停止：' + String(error && error.message || error);
+              statusLine.textContent = '后台学习授权续租失败，已停止：' + String((error && error.message) || error);
               try {
                 const state = await window.petBridge.setBigFishCapability('backgroundLearning', false);
                 updateStatus(state);
@@ -352,7 +446,7 @@
             });
           }, 10_000);
         } catch (error) {
-          statusLine.textContent = '后台学习授权失败：' + String(error && error.message || error);
+          statusLine.textContent = '后台学习授权失败：' + String((error && error.message) || error);
           try {
             const state = await window.petBridge.setBigFishCapability('backgroundLearning', false);
             updateStatus(state);
@@ -363,9 +457,10 @@
       const updateStatus = (state) => {
         if (!state || !state.capabilities) return;
         const enabled = Object.values(state.capabilities).filter(Boolean).length;
-        statusLine.textContent = state.state === 'stopped'
-          ? '本次会话已停止。请重启桌面宠物以重新授权。'
-          : '会话运行中 · 已授权 ' + enabled + ' 项能力（仅显示真实接线状态）';
+        statusLine.textContent =
+          state.state === 'stopped'
+            ? '本次会话已停止。请重启桌面宠物以重新授权。'
+            : '会话运行中 · 已授权 ' + enabled + ' 项能力（仅显示真实接线状态）';
         for (const item of CAPABILITIES) {
           const control = capabilityButtons.get(item.name);
           if (!control) continue;
@@ -377,7 +472,10 @@
         refreshWindows.disabled = state.capabilities.screenObservation !== true;
         startGame.disabled = state.capabilities.screenObservation !== true;
         analyzeGame.disabled = state.capabilities.screenObservation !== true || !this.bigFishLastFrame;
-        if (state.capabilities.inputControl !== true && inputLeaseActive) { void window.petBridge.stopBigFishInput().catch(() => {}); inputLeaseActive = false; }
+        if (state.capabilities.inputControl !== true && inputLeaseActive) {
+          void window.petBridge.stopBigFishInput().catch(() => {});
+          inputLeaseActive = false;
+        }
         syncInputControls();
         startMic.disabled = state.capabilities.microphone !== true;
         stopMic.disabled = state.capabilities.microphone !== true;
@@ -399,7 +497,8 @@
         preview.src = frame.dataUrl;
         preview.hidden = false;
         analyzeGame.disabled = false;
-        gameState.textContent = '已收到画面 · ' + frame.width + '×' + frame.height + ' · ' + new Date(frame.capturedAt).toLocaleTimeString();
+        gameState.textContent =
+          '已收到画面 · ' + frame.width + '×' + frame.height + ' · ' + new Date(frame.capturedAt).toLocaleTimeString();
       });
       this.bigFishObserverUnsubscribe = window.petBridge.onGameObserverState((state) => {
         gameState.textContent = '游戏观察：' + state.state + (state.reason ? ' · ' + state.reason : '');
@@ -412,7 +511,7 @@
           this.closeBigFishPanel();
           this.showChatFromMenu(undefined, encoded);
         } catch (error) {
-          statusLine.textContent = '截屏失败：' + String(error && error.message || error);
+          statusLine.textContent = '截屏失败：' + String((error && error.message) || error);
         }
       });
       refreshWindows.addEventListener('click', async () => {
@@ -423,9 +522,11 @@
             if (!item.thumbnailAvailable) continue;
             gameSelect.appendChild(makeOption(item.name || item.id, item.id));
           }
-          gameState.textContent = windows.length ? '找到 ' + windows.length + ' 个窗口。请选择一个游戏。' : '没有找到可观察窗口。';
+          gameState.textContent = windows.length
+            ? '找到 ' + windows.length + ' 个窗口。请选择一个游戏。'
+            : '没有找到可观察窗口。';
         } catch (error) {
-          gameState.textContent = '无法读取窗口列表：' + String(error && error.message || error);
+          gameState.textContent = '无法读取窗口列表：' + String((error && error.message) || error);
         }
       });
       startGame.addEventListener('click', async () => {
@@ -435,9 +536,10 @@
         }
         try {
           const state = await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 500 });
-          gameState.textContent = '游戏观察：' + state.state + ' · ' + (gameSelect.selectedOptions[0]?.textContent || '');
+          gameState.textContent =
+            '游戏观察：' + state.state + ' · ' + (gameSelect.selectedOptions[0]?.textContent || '');
         } catch (error) {
-          gameState.textContent = '启动失败：' + String(error && error.message || error);
+          gameState.textContent = '启动失败：' + String((error && error.message) || error);
         }
       });
       stopGame.addEventListener('click', async () => {
@@ -445,7 +547,7 @@
           const state = await window.petBridge.stopGameObserver();
           gameState.textContent = '游戏观察：' + state.state;
         } catch (error) {
-          gameState.textContent = '停止失败：' + String(error && error.message || error);
+          gameState.textContent = '停止失败：' + String((error && error.message) || error);
         }
       });
       analyzeGame.addEventListener('click', () => {
@@ -459,7 +561,7 @@
         const encoded = {
           base64: match[2],
           mediaType: match[1],
-          bytes: Math.floor(match[2].length * 3 / 4),
+          bytes: Math.floor((match[2].length * 3) / 4),
           width: frame.width,
           height: frame.height,
           resized: true,
@@ -505,7 +607,7 @@
                   if (!res.ok || data.ok === false) throw new Error(data.message || 'memory-verify-failed');
                   await refreshMemory();
                 } catch (error) {
-                  memoryList.textContent = '验证失败：' + String(error && error.message || error);
+                  memoryList.textContent = '验证失败：' + String((error && error.message) || error);
                 }
               });
               reject.addEventListener('click', async () => {
@@ -524,7 +626,7 @@
                   if (!res.ok || data.ok === false) throw new Error(data.message || 'memory-reject-failed');
                   await refreshMemory();
                 } catch (error) {
-                  memoryList.textContent = '拒绝失败：' + String(error && error.message || error);
+                  memoryList.textContent = '拒绝失败：' + String((error && error.message) || error);
                 }
               });
               actions.append(verify, reject);
@@ -533,7 +635,7 @@
             memoryList.appendChild(card);
           }
         } catch (error) {
-          memoryList.textContent = '读取记忆失败：' + String(error && error.message || error);
+          memoryList.textContent = '读取记忆失败：' + String((error && error.message) || error);
         }
       };
       memoryRefresh.addEventListener('click', () => void refreshMemory());
@@ -554,14 +656,16 @@
               sessionId: 'desktop-' + now.toString(36),
               topicId,
               now,
-              evidence: [{
-                modality: 'text',
-                sourceId: 'user-entered-note',
-                observedAt: now,
-                modelId: 'desktop-user-note',
-                confidence: 1,
-                summary,
-              }],
+              evidence: [
+                {
+                  modality: 'text',
+                  sourceId: 'user-entered-note',
+                  observedAt: now,
+                  modelId: 'desktop-user-note',
+                  confidence: 1,
+                  summary,
+                },
+              ],
             }),
           });
           const payload = await response.json();
@@ -569,15 +673,19 @@
           memorySummary.value = '';
           await refreshMemory();
         } catch (error) {
-          memoryList.textContent = '保存失败：' + String(error && error.message || error);
+          memoryList.textContent = '保存失败：' + String((error && error.message) || error);
         }
       });
       void refreshMemory();
 
       stopAll.addEventListener('click', async () => {
         try {
-          try { await window.petBridge.stopGameObserver(); } catch (_) {}
-          try { await window.petBridge.stopBigFishInput(); } catch (_) {}
+          try {
+            await window.petBridge.stopGameObserver();
+          } catch (_) {}
+          try {
+            await window.petBridge.stopBigFishInput();
+          } catch (_) {}
           inputLeaseActive = false;
           syncInputControls();
           this.stopBigFishAudioCapture();
@@ -588,23 +696,33 @@
           startMic.disabled = true;
           stopMic.disabled = true;
         } catch (error) {
-          statusLine.textContent = '停止失败：' + String(error && error.message || error);
+          statusLine.textContent = '停止失败：' + String((error && error.message) || error);
         }
       });
 
-      void window.petBridge.getBigFishStatus().then((state) => {
-        updateStatus(state);
-        if (state.capabilities.backgroundLearning === true) void startLearningHeartbeat();
-      }).catch((error) => {
-        statusLine.textContent = '读取能力状态失败：' + String(error && error.message || error);
-      });
+      void window.petBridge
+        .getBigFishStatus()
+        .then((state) => {
+          updateStatus(state);
+          if (state.capabilities.backgroundLearning === true) void startLearningHeartbeat();
+        })
+        .catch((error) => {
+          statusLine.textContent = '读取能力状态失败：' + String((error && error.message) || error);
+        });
     },
 
     async captureBigFishSystemAudio(sourceId) {
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         throw new Error('当前 Electron 环境不支持桌面音频采集');
       }
-      const capture = { stream: null, context: null, source: null, processor: null, gain: null, abort: new AbortController() };
+      const capture = {
+        stream: null,
+        context: null,
+        source: null,
+        processor: null,
+        gain: null,
+        abort: new AbortController(),
+      };
       this.bigFishAudioCapture = capture;
       try {
         const mandatory = { chromeMediaSource: 'desktop', chromeMediaSourceId: sourceId };
@@ -630,10 +748,14 @@
         capture.gain.connect(capture.context.destination);
         await new Promise((resolve, reject) => {
           const timer = setTimeout(resolve, 5000);
-          capture.abort.signal.addEventListener('abort', () => {
-            clearTimeout(timer);
-            reject(new Error('系统声音采集已停止'));
-          }, { once: true });
+          capture.abort.signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              reject(new Error('系统声音采集已停止'));
+            },
+            { once: true },
+          );
         });
         const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
         if (!total) throw new Error('没有采集到音频样本');
@@ -651,7 +773,8 @@
           body: JSON.stringify({ audio: toBase64(wav) }),
         });
         const payload = await response.json();
-        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.reason || '语音识别服务失败');
+        if (!response.ok || payload.ok === false)
+          throw new Error(payload.message || payload.reason || '语音识别服务失败');
         return typeof payload.text === 'string' ? payload.text : '';
       } finally {
         this.stopBigFishAudioCapture();
@@ -663,9 +786,15 @@
       if (!capture) return;
       this.bigFishAudioCapture = null;
       capture.abort.abort();
-      try { capture.processor?.disconnect(); } catch (_) {}
-      try { capture.source?.disconnect(); } catch (_) {}
-      try { capture.gain?.disconnect(); } catch (_) {}
+      try {
+        capture.processor?.disconnect();
+      } catch (_) {}
+      try {
+        capture.source?.disconnect();
+      } catch (_) {}
+      try {
+        capture.gain?.disconnect();
+      } catch (_) {}
       for (const track of capture.stream?.getTracks?.() || []) track.stop();
       if (capture.context && capture.context.state !== 'closed') void capture.context.close().catch(() => {});
     },

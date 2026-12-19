@@ -64,14 +64,16 @@ export class GameEventLearningWorker {
       sessionId: event.sessionId,
       topicId: event.gameId,
       now: at,
-      evidence: [{
-        modality: 'action',
-        sourceId: 'game-learning-event:' + event.kind,
-        observedAt: at,
-        modelId: 'local-structured-event-worker',
-        confidence: 0.9,
-        summary,
-      }],
+      evidence: [
+        {
+          modality: 'action',
+          sourceId: 'game-learning-event:' + event.kind,
+          observedAt: at,
+          modelId: 'local-structured-event-worker',
+          confidence: 0.9,
+          summary,
+        },
+      ],
     });
   }
 }
