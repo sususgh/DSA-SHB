@@ -31,7 +31,10 @@ export class TinyFishMcpClient {
   declare private requestId: number;
   declare private sessionId: string | undefined;
   declare private initialized: boolean;
-  constructor(private readonly config: TinyFishConfig) {
+  declare private readonly config: TinyFishConfig;
+
+  constructor(config: TinyFishConfig) {
+    this.config = config;
     this.requestId = 0;
     this.sessionId = undefined;
     this.initialized = false;
