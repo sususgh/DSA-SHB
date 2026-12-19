@@ -21,6 +21,13 @@
     return node;
   }
 
+  function makeOption(label, value) {
+    const node = make('option');
+    node.textContent = label;
+    node.value = value;
+    return node;
+  }
+
   function button(text, className) {
     const node = make('button', className || '', text);
     node.type = 'button';
@@ -175,7 +182,7 @@
       panel.appendChild(screenActions);
       const gameSelect = make('select');
       gameSelect.setAttribute('aria-label', '选择要观察的游戏窗口');
-      gameSelect.appendChild(new Option('先刷新并选择游戏窗口', ''));
+      gameSelect.appendChild(makeOption('先刷新并选择游戏窗口', ''));
       panel.appendChild(gameSelect);
       const gameActions = make('div', 'bf-actions');
       const startGame = button('开始观察');
@@ -255,7 +262,7 @@
       panel.appendChild(audioActions);
       const audioSourceSelect = make('select');
       audioSourceSelect.setAttribute('aria-label', '选择系统音频来源');
-      audioSourceSelect.appendChild(new Option('先刷新并选择显示器', ''));
+      audioSourceSelect.appendChild(makeOption('先刷新并选择显示器', ''));
       panel.appendChild(audioSourceSelect);
       const audioTranscript = make('textarea');
       audioTranscript.readOnly = true;
@@ -411,10 +418,10 @@
       refreshWindows.addEventListener('click', async () => {
         try {
           const windows = await window.petBridge.listGameWindows();
-          gameSelect.replaceChildren(new Option('选择游戏窗口…', ''));
+          gameSelect.replaceChildren(makeOption('选择游戏窗口…', ''));
           for (const item of windows) {
             if (!item.thumbnailAvailable) continue;
-            gameSelect.appendChild(new Option(item.name || item.id, item.id));
+            gameSelect.appendChild(makeOption(item.name || item.id, item.id));
           }
           gameState.textContent = windows.length ? '找到 ' + windows.length + ' 个窗口。请选择一个游戏。' : '没有找到可观察窗口。';
         } catch (error) {
@@ -606,7 +613,7 @@
           video: { mandatory: { ...mandatory, maxWidth: 2, maxHeight: 2, maxFrameRate: 1 } },
         });
         if (!capture.stream.getAudioTracks().length) throw new Error('所选来源没有可用系统音频轨道');
-        const audioStream = new MediaStream(capture.stream.getAudioTracks());
+        const audioStream = new window.MediaStream(capture.stream.getAudioTracks());
         const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextCtor) throw new Error('当前环境不支持 Web Audio');
         capture.context = new AudioContextCtor({ sampleRate: 16000 });
