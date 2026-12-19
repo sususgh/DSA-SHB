@@ -26,6 +26,7 @@ import { PlaybackStore } from '../playback.ts';
 import { resolveAsset } from '../http.ts';
 import { PollStateStore } from '../state.ts';
 import { WorkStatusStore } from '../work-status.ts';
+import { BigFishNeuralMemory, createBigFishNeuralMemoryProvider } from '../memory/neural-engine.ts';
 import type { StandaloneWhisperPolicy } from '../whisper-policy.ts';
 
 /** 装配期需要的宿主上下文：只有 logger / effect / provide 三处能力。 */
@@ -206,6 +207,12 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // 注册表写进 S 的 sections.menu；点击事件不进 S——它是触发不是状态，走 /menu/events 读取即消费。
   const menuRegistry = new MenuRegistry();
 
+  // BigFish 神经记忆：默认注册为可选 provider；只把已确认节点注入上下文。
+  // 知识图谱跨宠物共享，情景记忆按 petId 隔离；所有新候选先进入待确认队列。
+  const neuralMemory = new BigFishNeuralMemory(userRoot);
+  const unregisterNeuralMemory = registerChatMemoryProvider(createBigFishNeuralMemoryProvider(userRoot));
+  ctx.effect(() => unregisterNeuralMemory, 'bigfish-neural-memory');
+
   // 对外 Cordis 服务（宿主半侧）：与页面侧的 petApi7340 同名，但分属两个容器，互不可见也互不覆盖。
   // 只暴露 register（返回注销函数，配合 ctx.effect 在卸载时自动清理）与 list（服务商目录：
   // 设置页下拉与排障共用），不暴露 unregister：注销走返回值，避免任何插件都能注销别人的 provider。
@@ -231,6 +238,11 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
       register: registerChatMemoryProvider,
       list: listChatMemoryProviders,
       resolve: resolveChatMemoryProvider,
+      neural: {
+        list: (options?: { status?: 'pending' | 'approved' | 'rejected'; petId?: string }) => neuralMemory.list(options),
+        review: (id: string, status: 'approved' | 'rejected') => neuralMemory.review(id, status),
+        remove: (id: string) => neuralMemory.remove(id),
+      },
     },
   });
 
