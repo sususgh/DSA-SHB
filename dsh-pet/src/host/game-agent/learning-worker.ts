@@ -16,10 +16,11 @@ export class GameEventLearningWorker {
   readonly memory: NeuralMemoryStore;
   readonly leaseMs: number;
   readonly now: () => number;
-  #leaseUntil = 0;
+  declare private leaseUntil: number;
 
   constructor(memory: NeuralMemoryStore, options: { leaseMs?: number; now?: () => number } = {}) {
     this.memory = memory;
+    this.leaseUntil = 0;
     this.leaseMs = options.leaseMs ?? 30_000;
     this.now = options.now ?? Date.now;
     if (!Number.isFinite(this.leaseMs) || this.leaseMs < 1000 || this.leaseMs > 120_000) {
@@ -29,23 +30,23 @@ export class GameEventLearningWorker {
 
   setConsent(enabled: boolean): LearningConsentState {
     if (typeof enabled !== 'boolean') throw new Error('invalid-learning-consent');
-    this.#leaseUntil = enabled ? this.now() + this.leaseMs : 0;
+    this.leaseUntil = enabled ? this.now() + this.leaseMs : 0;
     return this.getConsent();
   }
 
   heartbeat(): LearningConsentState {
     if (!this.isEnabled()) return this.getConsent();
-    this.#leaseUntil = this.now() + this.leaseMs;
+    this.leaseUntil = this.now() + this.leaseMs;
     return this.getConsent();
   }
 
   isEnabled(): boolean {
-    return this.#leaseUntil > this.now();
+    return this.leaseUntil > this.now();
   }
 
   getConsent(): LearningConsentState {
     const enabled = this.isEnabled();
-    return { enabled, expiresAt: enabled ? this.#leaseUntil : 0 };
+    return { enabled, expiresAt: enabled ? this.leaseUntil : 0 };
   }
 
   async ingest(event: GameLearningEvent): Promise<EpisodicMemory | null> {
