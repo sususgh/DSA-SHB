@@ -122,3 +122,41 @@ export function buildChatGPTCommentBrief(comments: readonly AnalyzedComment[]): 
     ...rows,
   ].join('\n\n');
 }
+
+/**
+ * Export reviewed analysis in SuSu Abuse Intelligence's JSONL ingest shape.
+ * The target repository's ingest.normalize_record accepts comment_id/text/source_type/
+ * source_url/created_at/context and initializes labels/evidence_spans/review_status.
+ * Only export after a human review; keep the original text as evidence and labels as
+ * candidate signals, not ground-truth training labels.
+ */
+export function toAbuseIntelligenceRecord(
+  comment: AnalyzedComment,
+  options: { reviewed: boolean; context?: string; threadId?: string } ,
+): Record<string, unknown> {
+  if (!options.reviewed) throw new Error('comment-export-requires-human-review');
+  const labelMap: Record<CommentSignal, string> = {
+    insult: 'personal_attack',
+    threat: 'threat',
+    harassment: 'harassment',
+    hate: 'discriminatory_attack',
+    spam: 'spam',
+    misinformation: 'misinformation',
+    criticism: 'normal_criticism',
+    unclear: 'needs_review',
+  };
+  return {
+    comment_id: comment.id,
+    text: comment.text,
+    source_type: 'dsh_bigfish_reviewed',
+    source_url: comment.url ?? null,
+    created_at: comment.timestamp ?? null,
+    context: safeString(options.context, 2000) || null,
+    thread_id: safeString(options.threadId, 128) || null,
+    // These are candidate tags pending independent review in SuSu Abuse Intelligence.
+    candidate_labels: comment.signals.map((signal) => labelMap[signal]),
+    candidate_confidence: comment.confidence,
+    review_note: comment.reviewNote,
+    review_status: 'unreviewed',
+  };
+}
