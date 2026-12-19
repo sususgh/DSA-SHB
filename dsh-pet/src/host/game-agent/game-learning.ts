@@ -168,8 +168,9 @@ export function mayUseCloudAnalysis(
 }
 
 function validateEvent(event: GameLearningEvent): void {
-  if (!event.sessionId.trim() || event.sessionId.length > 128) throw new Error('invalid-session-id');
-  if (!event.gameId.trim() || event.gameId.length > 128) throw new Error('invalid-game-id');
+  if (!event || typeof event !== 'object') throw new Error('invalid-event');
+  if (typeof event.sessionId !== 'string' || !event.sessionId.trim() || event.sessionId.length > 128) throw new Error('invalid-session-id');
+  if (typeof event.gameId !== 'string' || !event.gameId.trim() || event.gameId.length > 128) throw new Error('invalid-game-id');
   if (!['shot', 'hit', 'miss', 'death', 'enemy-seen', 'movement'].includes(event.kind)) {
     throw new Error('invalid-event-kind');
   }
