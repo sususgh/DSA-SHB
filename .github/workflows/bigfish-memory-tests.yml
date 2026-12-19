@@ -19,7 +19,11 @@ on:
   push:
     branches:
       - "feature/bigfish-neural-memory-store"
+      - "feature/bigfish-learning-worker"
     paths:
+      - "dsh-pet/src/host/game-agent/learning-worker*.ts"
+      - "dsh-pet/src/host/game-agent/game-learning.ts"
+      - "dsh-pet/src/host/routes/game-learning*.ts"
       - "dsh-pet/src/host/game-agent/neural-memory*.ts"
       - "dsh-pet/src/host/routes/neural-memory*.ts"
       - "dsh-pet/src/host/routes/result.ts"
