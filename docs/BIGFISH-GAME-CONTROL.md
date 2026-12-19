@@ -101,6 +101,18 @@ Added `src/host/comment-scanner/universal-visible-scanner.ts` and tests.
 
 **Not yet wired into the DSH UI/content-script lifecycle:** this is the reusable collector core and adapter registry, not a finished all-sites browser extension. Platform selectors are best-effort and may change; unsupported client apps need accessibility/UI automation adapters or official/export interfaces. Cross-origin embedded frames, virtualized lists and dynamically rendered app surfaces need dedicated adapters and permission tests.
 
+## SuSu TinyFish Zero self-hosted server connector
+
+Added `src/host/servers/tinyfish-mcp.ts` and `tinyfish-mcp.test.ts`.
+
+- Implements an MCP Streamable HTTP client for a user-configured self-hosted endpoint.
+- Supports MCP initialize, initialized notification, tool discovery and tool calls.
+- Supports optional bearer-token authentication, MCP session IDs, JSON and SSE responses, request timeouts and JSON-RPC error handling.
+- Intended backend stack: SearXNG search, Crawl4AI extraction, Playwright/Chromium browser automation and Ollama/DeepSeek local analysis.
+- No paid hosted TinyFish API is called; the endpoint must be the user's own server.
+
+**Integration boundary:** this commit adds the transport client and configuration validation tests. The TinyFish Zero server itself is not present in this repository, and the connector is not yet registered in the DSH plugin UI/configuration or wired into BigFish tool routing. Server deployment, end-to-end MCP handshake/tool tests, and Windows/Linux runtime verification remain outstanding. The default example endpoint is `http://127.0.0.1:8766/mcp`; it is not assumed to be running.
+
 ## BigFish Neural Perception Engine — verified memory core
 
 Added `src/host/game-agent/neural-memory.ts` and `neural-memory.test.ts`.
