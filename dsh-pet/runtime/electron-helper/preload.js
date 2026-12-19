@@ -86,6 +86,21 @@ contextBridge.exposeInMainWorld('petBridge', {
     ipcRenderer.on('pet:game-observer-state', listener);
     return () => ipcRenderer.removeListener('pet:game-observer-state', listener);
   },
+  // BigFish 2.0：会话级能力开关。所有敏感能力默认关闭，重启 helper 后自动撤销。
+  getBigFishStatus() {
+    return ipcRenderer.invoke('pet:bigfish-status');
+  },
+  setBigFishCapability(name, enabled) {
+    return ipcRenderer.invoke('pet:bigfish-capability', { name, enabled });
+  },
+  stopBigFishCapabilities() {
+    return ipcRenderer.invoke('pet:bigfish-stop-all');
+  },
+  onBigFishStatus(cb) {
+    const listener = (_event, state) => cb(state);
+    ipcRenderer.on('pet:bigfish-status', listener);
+    return () => ipcRenderer.removeListener('pet:bigfish-status', listener);
+  },
   // 宠物间碰撞（跨窗 broker）：位置与速度随 setBounds 捎带，主进程汇聚后广播；被撞方收 pet:hit 后按新初速抛出。
   onFlightStates(cb) {
     ipcRenderer.on('pet:flight-states', (e, states) => cb(states));
