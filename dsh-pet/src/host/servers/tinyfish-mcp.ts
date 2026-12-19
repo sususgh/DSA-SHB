@@ -84,8 +84,9 @@ export class TinyFishMcpClient {
       let payload: JsonRpcResponse;
       if (type.includes('text/event-stream')) {
         const raw = await response.text();
-        const data = raw.split(/\r?\n/).filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).trim()).filter(Boolean).at(-1);
+        const dataLines = raw.split(/\r?\n/).filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trim()).filter(Boolean);
+        const data = dataLines.length ? dataLines[dataLines.length - 1] : undefined;
         if (!data) throw new Error('tinyfish-empty-sse-response');
         payload = JSON.parse(data) as JsonRpcResponse;
       } else {
