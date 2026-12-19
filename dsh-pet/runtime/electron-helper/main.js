@@ -305,8 +305,22 @@ app.whenReady().then(() => {
   powerMonitor.on('unlock-screen', reassertTaskbar);
 
   registerIpc({ ipcMain, petWindows, shell, openTarget: OPEN_TARGET, petRoute: PET_ROUTE });
-  const gameObserverIpc = registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer: electronApi.desktopCapturer, petWindows });
-  const bigFishRuntimeIpc = registerBigFishRuntimeIpc({ ipcMain, BrowserWindow, petWindows });
+  let gameObserverIpc;
+  const bigFishRuntimeIpc = registerBigFishRuntimeIpc({
+    ipcMain,
+    BrowserWindow,
+    petWindows,
+    onCapabilityDisabled(name) {
+      if (name === 'screenObservation') gameObserverIpc?.stop();
+    },
+  });
+  gameObserverIpc = registerGameObserverIpc({
+    ipcMain,
+    BrowserWindow,
+    desktopCapturer: electronApi.desktopCapturer,
+    petWindows,
+    isCapabilityEnabled: (name) => bigFishRuntimeIpc.isEnabled(name),
+  });
   app.once('before-quit', () => {
     gameObserverIpc.stop();
     bigFishRuntimeIpc.stop();
