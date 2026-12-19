@@ -106,6 +106,18 @@ jobs:
       - name: 脚本测试
         run: npm run test:scripts
 
+      # 生成可用 npm install <tarball> 安装的 DSH 插件包；prepack 会执行完整发布门禁。
+      - name: 构建 DSH 插件 tarball
+        run: npm pack
+
+      - name: 上传插件 tarball 构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-pet-plugin-package
+          path: dsh-pet/*.tgz
+          retention-days: 7
+          if-no-files-found: error
+
       - name: 打包解包目录（CI 无本机 Electron，允许下载）
         env:
           DSH_PET_ALLOW_ELECTRON_DOWNLOAD: "1"
@@ -166,6 +178,9 @@ jobs:
           if (-not (Test-Path $zip)) { Write-Error "找不到待上传的 zip：$zip"; exit 1 }
           "上传 {0}（{1:N1} MB）→ release {2}" -f $zip, ((Get-Item $zip).Length / 1MB), $env:TAG
           gh release upload $env:TAG $zip --clobber
+          $tarball = Get-ChildItem -Filter '*.tgz' | Select-Object -First 1
+          if (-not $tarball) { Write-Error "找不到 DSH 插件 tarball"; exit 1 }
+          gh release upload $env:TAG $tarball.FullName --clobber
 
   # Linux 与 Windows 同构：同样先出解包目录，再压成固定名资产挂到同一个 Release。
   # 与 Windows 的差别只有三处：runner、压缩格式（tar.gz 保权限位）、启动入口（dsh-pet.sh）。
