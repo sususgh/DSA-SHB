@@ -1,5 +1,6 @@
 import type { GameLearningEvent } from './game-learning.ts';
-import { NeuralMemoryStore, type EpisodicMemory } from './neural-memory-store.ts';
+import { NeuralMemoryStore } from './neural-memory-store.ts';
+import type { EpisodicMemory } from './neural-memory.ts';
 
 export interface LearningConsentState {
   readonly enabled: boolean;
