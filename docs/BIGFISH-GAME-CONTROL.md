@@ -60,7 +60,7 @@ Game-specific memories are stored separately from personal/shared conversational
 ## Implementation status (2026-12-19)
 
 - Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; local-first `GameLearningStore` for compact game outcomes with atomic JSON persistence; hourly cloud-token budget gate; unit tests for lease, pairing, learning persistence, and budget decisions.
-- The learning store is an engine component, not yet wired to live game telemetry or a settings UI. It does not capture screenshots, infer aim from pixels, or train model weights.
+- The learning store is wired into the DSH host and exposes a local plugin API: `GET /dsh-pet-7340/game-learning`, `GET /dsh-pet-7340/game-learning?gameId=<id>`, and `POST /dsh-pet-7340/game-learning/events` with a structured event (or an `event` object). It is ready to receive telemetry from a future desktop observer, but live game telemetry and a settings UI are not connected yet. It does not capture screenshots, infer aim from pixels, or train model weights.
 - Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, telemetry-to-learning integration, and autonomous game learning.
 - Pairing broker is currently an in-process foundation, not a network service. Its QR payload must be consumed only by the authenticated DSH pairing endpoint; do not expose the secret in logs or analytics.
 
