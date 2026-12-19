@@ -80,7 +80,9 @@ describe('BigFish neural memory routes', () => {
         body: JSON.stringify({ id: '', sessionId: 's', topicId: 'g', evidence }),
       });
       assert.equal(result?.kind, 'json');
-      assert.equal(jsonObject(result).status, 200);
+      assert.ok(result);
+      assert.equal(result.kind, 'json');
+      assert.equal(result.status, 200);
       assert.equal(jsonObject(result).reason, 'bad-request');
     } finally {
       await rm(dir, { recursive: true, force: true });
