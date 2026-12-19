@@ -12,8 +12,8 @@ import { isVoiceNotifyEnabled, speakNotice } from '../shared/voice.ts';
 import { WORK_STATUS_INDEX, type WorkStatusSnapshot, type WorkStatusState } from '../shared/work-status.ts';
 import type { Pet } from '../shared/types.ts';
 
-/** 会弹系统通知的档位：等你确认 / 完成 / 出错。其余档位只播动画，不出声。 */
-const SPOKEN_STATES: readonly WorkStatusState[] = ['waiting', 'success', 'error'];
+/** 会弹系统通知的档位中，等你确认 / 出错念状态台词；完成时改为朗读真实回复正文。 */
+const SPOKEN_STATES: readonly WorkStatusState[] = ['waiting', 'error'];
 
 /** 上次念过的档位；同一档位重复写入不重念，回空闲后置 null，下次进入还能再念。 */
 let lastSpoken: WorkStatusState | null = null;
