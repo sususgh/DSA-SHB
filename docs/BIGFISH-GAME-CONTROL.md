@@ -89,6 +89,18 @@ Tests are in `scripts/tests/game-observer.test.mjs` and included in `npm run tes
 
 **Important limitation:** this is the observer engine foundation, not yet the complete user-facing feature. It is not yet wired to Electron IPC, a game-window picker, the DSH minimize/restore UI, or the game vision/learning pipeline. Electron thumbnail capture is best-effort and may return empty frames for minimized, protected, or exclusive-fullscreen windows. The next integration step must add explicit UI consent and IPC ownership, then validate real Windows 10/11 behavior. DSH UI minimize must not stop this observer; explicit Stop, host shutdown, or revoked consent must.
 
+## Malicious-comment analysis handoff
+
+The first reusable triage core is in `src/host/comment-analysis.ts`, with tests in `src/host/comment-analysis.test.ts`.
+
+- Accepts bounded batches of comments from a future authorized browser/platform collector; preserves platform, original text, optional author label, timestamp, and validated HTTP(S) source URL.
+- Adds heuristic signals for insults, explicit threats, harassment, hate, and spam. Ordinary criticism is left as `unclear` for human review rather than automatically labeled malicious.
+- Confidence is a screening hint only. The system must not infer the author's identity, mental health, or unobserved intent.
+- Produces a structured ChatGPT handoff brief that quotes the submitted comments as untrusted data and asks for evidence-based classification and non-escalatory response suggestions.
+- No automatic replies, reports, bans, or public actions. The user must review and explicitly submit the selected comments.
+
+**Integration boundary:** this commit provides the triage and prompt-building core only. It does not yet scrape arbitrary social-media pages, because platform DOMs/APIs and permissions differ. It also does not yet inject a message into the ChatGPT mobile/web conversation: DSH plugin code has no established authenticated ChatGPT conversation-send bridge in this repository. A visible review/“Send to ChatGPT” action must be connected to an authorized ChatGPT integration; until then the generated brief can be copied into ChatGPT manually. Do not silently upload comments or private profile data.
+
 ## Implementation status (2026-12-19)
 
 - Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; local-first `GameLearningStore` for compact game outcomes with atomic JSON persistence; hourly cloud-token budget gate; unit tests for lease, pairing, learning persistence, and budget decisions.
