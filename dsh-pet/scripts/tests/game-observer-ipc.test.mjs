@@ -80,8 +80,8 @@ test('game observer IPC starts and stops only for the owning helper window', asy
     { sourceId: 'window:7:0', interval: 250 },
   );
   assert.equal(status.state, 'running');
-  await assert.rejects(
-    f.handlers.get('pet:game-observer-stop')({ sender: Object.assign(new EventEmitter(), { id: 99 }) }),
+  assert.throws(
+    () => f.handlers.get('pet:game-observer-stop')({ sender: Object.assign(new EventEmitter(), { id: 99 }) }),
     /game-observer-untrusted-sender/,
   );
   const stopped = f.handlers.get('pet:game-observer-stop')({ sender: f.sender });
