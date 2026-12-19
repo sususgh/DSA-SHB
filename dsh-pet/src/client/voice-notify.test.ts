@@ -32,20 +32,20 @@ describe('decideWorkStatusLine —— 工作状态播报的判定', () => {
     assert.equal(decideWorkStatusLine(mkSnap('success'), [mkPet(TEXTS)], 'success'), undefined);
   });
 
-  test('非通知档位（thinking / working / result）→ 不念', () => {
-    for (const state of ['thinking', 'working', 'result'] as const) {
+  test('非通知档位（thinking / working / result / success）→ 不念', () => {
+    for (const state of ['thinking', 'working', 'result', 'success'] as const) {
       assert.equal(decideWorkStatusLine(mkSnap(state), [mkPet(TEXTS)], null), undefined, state);
     }
   });
 
-  test('通知档位（waiting / success / error）→ 念该档位的台词', () => {
+  test('通知档位（waiting / error）→ 念该档位的台词；success 由回复正文播报', () => {
     assert.equal(decideWorkStatusLine(mkSnap('waiting'), [mkPet(TEXTS)], null), '等你确认');
-    assert.equal(decideWorkStatusLine(mkSnap('success'), [mkPet(TEXTS)], null), '完成啦');
+    assert.equal(decideWorkStatusLine(mkSnap('success'), [mkPet(TEXTS)], null), undefined);
     assert.equal(decideWorkStatusLine(mkSnap('error'), [mkPet(TEXTS)], null), '出错了');
   });
 
   test('任务详情不参与播报：只念配置台词', () => {
-    assert.equal(decideWorkStatusLine(mkSnap('success', 'voice.ts 这里要修一下'), [mkPet(TEXTS)], null), '完成啦');
+    assert.equal(decideWorkStatusLine(mkSnap('success', 'voice.ts 这里要修一下'), [mkPet(TEXTS)], null), undefined);
   });
 
   test('该档位没配台词 → 不念（哪怕有任务详情）', () => {
@@ -114,7 +114,7 @@ describe('speakWorkStatus —— 播报开关', () => {
       setVoiceNotifyEnabled(false);
       resetSpokenState();
       petBridge.current = [mkPet(TEXTS)];
-      speakWorkStatus(mkSnap('success'));
+      speakWorkStatus(mkSnap('waiting'));
       await flush();
       assert.equal(env.count(), 0, '开关关着不该发合成请求');
     } finally {
