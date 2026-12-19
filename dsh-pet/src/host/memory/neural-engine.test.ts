@@ -29,7 +29,7 @@ describe('BigFishNeuralMemory', () => {
     assert.equal(pending.length, 1);
     assert.equal(await engine.recall(request('pet-a', '动画音效')), undefined);
     assert.equal(await engine.review(pending[0]!.id, 'approved'), true);
-    const recalled = await engine.recall(request('pet-a', '动画音效')));
+    const recalled = await engine.recall(request('pet-a', '动画音效'));
     assert.ok(recalled?.system.includes('保留原来的动画音效'));
   });
 
