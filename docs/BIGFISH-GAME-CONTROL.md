@@ -81,11 +81,20 @@ BigFish uses the DSH plugin's existing audio/TTS pipeline; it must not create a 
 6. Minimize (`–`) does not stop the voice queue or game observer; closing the app or explicitly stopping the session does.
 7. Local-only mode does not send microphone audio, game frames, or transcripts to a cloud model.
 
+## Windows observer milestone
+
+The first Windows observer foundation lives in `runtime/electron-helper/game-observer.js`. It is Windows-only, requires an explicit selected window source, lists window metadata, captures bounded thumbnails on a configurable 100–2000 ms interval, emits transient data URLs to an injected callback, and supports explicit stop/replacement. It does not write frames to disk. A stale capture from an earlier run cannot publish after a new observer generation starts.
+
+Tests are in `scripts/tests/game-observer.test.mjs` and included in `npm run test:scripts` / `npm run test:ui`.
+
+**Important limitation:** this is the observer engine foundation, not yet the complete user-facing feature. It is not yet wired to Electron IPC, a game-window picker, the DSH minimize/restore UI, or the game vision/learning pipeline. Electron thumbnail capture is best-effort and may return empty frames for minimized, protected, or exclusive-fullscreen windows. The next integration step must add explicit UI consent and IPC ownership, then validate real Windows 10/11 behavior. DSH UI minimize must not stop this observer; explicit Stop, host shutdown, or revoked consent must.
+
 ## Implementation status (2026-12-19)
 
 - Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; local-first `GameLearningStore` for compact game outcomes with atomic JSON persistence; hourly cloud-token budget gate; unit tests for lease, pairing, learning persistence, and budget decisions.
 - The learning store is wired into the DSH host and exposes a local plugin API: `GET /dsh-pet-7340/game-learning`, `GET /dsh-pet-7340/game-learning?gameId=<id>`, and `POST /dsh-pet-7340/game-learning/events` with a structured event (or an `event` object). It is ready to receive telemetry from a future desktop observer, but live game telemetry and a settings UI are not connected yet. It does not capture screenshots, infer aim from pixels, or train model weights.
-- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, telemetry-to-learning integration, autonomous game learning, game-event-to-priority-voice wiring, microphone streaming/STT integration, and voice-session UI.
+- Implemented observer foundation: Windows-only selected-window source listing and bounded thumbnail capture engine, explicit start/stop lifecycle, transient frame callback, generation-safe restart, and unit tests. It is not yet wired to Electron IPC or the DSH UI.
+- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, observer IPC/UI integration, verified minimized-window capture on Windows, game vision/telemetry-to-learning integration, OS input execution, live ChatGPT tool registration, autonomous game learning, game-event-to-priority-voice wiring, microphone streaming/STT integration, and voice-session UI.
 - Pairing broker is currently an in-process foundation, not a network service. Its QR payload must be consumed only by the authenticated DSH pairing endpoint; do not expose the secret in logs or analytics.
 
 ## Delivery milestones
