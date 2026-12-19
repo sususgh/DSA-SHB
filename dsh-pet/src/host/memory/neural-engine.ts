@@ -227,8 +227,10 @@ export class BigFishNeuralMemory {
 }
 
 /** 内置 BigFish provider：共享知识 + 宠物私有记忆，待确认节点不参与召回。 */
-export function createBigFishNeuralMemoryProvider(userRoot: string): ChatMemoryProvider {
-  const engine = new BigFishNeuralMemory(userRoot);
+export function createBigFishNeuralMemoryProvider(
+  userRoot: string,
+  engine: BigFishNeuralMemory = new BigFishNeuralMemory(userRoot),
+): ChatMemoryProvider {
   return {
     id: 'bigfish-neural',
     name: '大肥鱼神经记忆网络',
