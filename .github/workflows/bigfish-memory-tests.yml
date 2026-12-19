@@ -3,6 +3,9 @@ name: BigFish neural memory tests
 on:
   pull_request:
     paths:
+      - "dsh-pet/src/host/comment-scanner/universal-visible-scanner.ts"
+      - "dsh-pet/src/host/servers/tinyfish-mcp.ts"
+      - "dsh-pet/src/host/voice/builtin-deepseek-asr.ts"
       - "dsh-pet/src/host/game-agent/neural-memory*.ts"
       - "dsh-pet/src/host/routes/neural-memory*.ts"
       - "dsh-pet/src/host/routes/result.ts"
