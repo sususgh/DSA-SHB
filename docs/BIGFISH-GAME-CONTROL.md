@@ -59,18 +59,19 @@ Game-specific memories are stored separately from personal/shared conversational
 
 ## Implementation status (2026-12-19)
 
-- Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; unit tests for lease and pairing foundations.
-- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, and autonomous game learning.
+- Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; local-first `GameLearningStore` for compact game outcomes with atomic JSON persistence; hourly cloud-token budget gate; unit tests for lease, pairing, learning persistence, and budget decisions.
+- The learning store is an engine component, not yet wired to live game telemetry or a settings UI. It does not capture screenshots, infer aim from pixels, or train model weights.
+- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, telemetry-to-learning integration, and autonomous game learning.
 - Pairing broker is currently an in-process foundation, not a network service. Its QR payload must be consumed only by the authenticated DSH pairing endpoint; do not expose the secret in logs or analytics.
 
 ## Delivery milestones
 
-1. Consent/lease state machine and shared QR/direct-DSH pairing foundation. (Foundation implemented; UI and integration pending.)
+1. Consent/lease state machine, shared QR/direct-DSH pairing foundation, and local experience-store foundation. (Core modules implemented; UI and live integration pending.)
 2. Authenticated desktop bridge and selected-window capture.
 3. Typed keyboard/mouse/gamepad controller with reliable release.
 4. DSH **Control computer** UI, QR rendering, and ChatGPT tool/action integration.
-5. Vision/state extraction and voice dialogue.
-6. Game-specific memory, replay/evaluation, imitation learning, and optional reinforcement learning.
+5. Vision/state extraction and voice dialogue, with local-first analysis and explicit cloud-token budgets.
+6. Connect verified game telemetry to game-specific memory, replay/evaluation, imitation learning, and optional reinforcement learning.
 
 ## Acceptance criteria
 
