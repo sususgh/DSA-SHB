@@ -21,8 +21,11 @@ export class NeuralMemoryStore {
   #loaded = false;
   #loadPromise: Promise<void> | undefined;
   #writeQueue: Promise<void> = Promise.resolve();
+  readonly file: string;
 
-  constructor(readonly file: string) {}
+  constructor(file: string) {
+    this.file = file;
+  }
 
   async load(): Promise<void> {
     if (this.#loaded) return;
