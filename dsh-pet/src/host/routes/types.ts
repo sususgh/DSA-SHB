@@ -25,6 +25,7 @@ import type { VoiceTarget } from '../surface.ts';
 import type { TodoStore } from '../todo/store.ts';
 import type { GameLearningStore } from '../game-agent/game-learning.ts';
 import type { NeuralMemoryStore } from '../game-agent/neural-memory-store.ts';
+import type { GameEventLearningWorker } from '../game-agent/learning-worker.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
@@ -87,6 +88,8 @@ export interface PetRouteDeps {
   readonly gameLearning: GameLearningStore;
   /** Verified episodic memory; candidates remain untrusted until user verification. */
   readonly neuralMemory: NeuralMemoryStore;
+  /** Consent-leased local worker that turns structured game telemetry into untrusted memory candidates. */
+  readonly learningWorker: GameEventLearningWorker;
   /** 工作状态联动快照。 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入用的固定会话 id。 */

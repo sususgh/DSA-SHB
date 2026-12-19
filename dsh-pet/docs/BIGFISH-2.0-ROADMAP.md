@@ -53,6 +53,7 @@ Safety invariants:
 - Store only bounded text summaries, timestamps, model/source provenance, confidence, and review notes; raw image/audio payloads are not persisted.
 - Expose local host routes to create candidates, list verified memories, explicitly verify, and reject.
 - Add a desktop-console memory panel where the user can enter a concise note, save it as an untrusted candidate, and explicitly verify or reject it with a review note.
+- Add a local structured-event learning worker: only while a session consent lease is renewed, validated game telemetry is summarized into untrusted memory candidates. The lease expires after 30 seconds without a helper heartbeat.
 - Retrieval defaults to verified memories only; candidates are visible only when the caller explicitly requests them.
 - Add tests for persistence, confidence gates, rejected-state restoration, corrupted files, and route-level verification.
 
@@ -60,7 +61,7 @@ Safety invariants:
 
 1. Connect model-generated vision observations to candidate-memory creation; the current memory panel accepts user-entered notes and the screen path hands frames to multimodal chat on demand.
 2. Add continuous system-audio event classification and priority danger alerts; the current system-audio path captures one explicit five-second sample and transcribes it through the configured ASR provider.
-3. Implement a user-reviewed learning worker that converts validated outcomes into memory candidates; autonomous learning is not yet running.
+3. Connect the structured-event worker to live perception and game outcomes. It currently processes submitted game telemetry only; it does not train a model or autonomously infer game strategy.
 4. Implement a real input-control adapter with a short-lived visible control lease and emergency stop.
 5. Add integration tests for permission revocation, panel lifecycle, and frame-to-chat handoff.
 6. Build and verify Windows 10/11 installers and test DSH-close versus standalone lifecycle on real machines.

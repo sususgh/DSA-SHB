@@ -6,6 +6,9 @@ on:
       - "dsh-pet/src/host/comment-scanner/universal-visible-scanner.ts"
       - "dsh-pet/src/host/servers/tinyfish-mcp.ts"
       - "dsh-pet/src/host/voice/builtin-deepseek-asr.ts"
+      - "dsh-pet/src/host/game-agent/learning-worker*.ts"
+      - "dsh-pet/src/host/game-agent/game-learning.ts"
+      - "dsh-pet/src/host/routes/game-learning*.ts"
       - "dsh-pet/src/host/game-agent/neural-memory*.ts"
       - "dsh-pet/src/host/routes/neural-memory*.ts"
       - "dsh-pet/src/host/routes/result.ts"
@@ -16,7 +19,11 @@ on:
   push:
     branches:
       - "feature/bigfish-neural-memory-store"
+      - "feature/bigfish-learning-worker"
     paths:
+      - "dsh-pet/src/host/game-agent/learning-worker*.ts"
+      - "dsh-pet/src/host/game-agent/game-learning.ts"
+      - "dsh-pet/src/host/routes/game-learning*.ts"
       - "dsh-pet/src/host/game-agent/neural-memory*.ts"
       - "dsh-pet/src/host/routes/neural-memory*.ts"
       - "dsh-pet/src/host/routes/result.ts"
@@ -51,4 +58,6 @@ jobs:
           node --experimental-strip-types --import ./scripts/test-register.mjs --test \
             src/host/game-agent/neural-memory.test.ts \
             src/host/game-agent/neural-memory-store.test.ts \
-            src/host/routes/neural-memory.test.ts
+            src/host/game-agent/learning-worker.test.ts \
+            src/host/routes/neural-memory.test.ts \
+            src/host/routes/game-learning.test.ts
