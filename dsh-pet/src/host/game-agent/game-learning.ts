@@ -47,39 +47,49 @@ interface PersistedLearning {
 export class GameLearningStore {
   #games = new Map<string, MutableStats>();
   #loaded = false;
+  #loadPromise: Promise<void> | undefined;
   #writeQueue: Promise<void> = Promise.resolve();
 
   constructor(readonly file: string) {}
 
   async load(): Promise<void> {
     if (this.#loaded) return;
-    this.#loaded = true;
+    if (this.#loadPromise) return this.#loadPromise;
+    this.#loadPromise = this.#readPersisted();
+    try {
+      await this.#loadPromise;
+    } finally {
+      this.#loadPromise = undefined;
+    }
+  }
+
+  async #readPersisted(): Promise<void> {
     let raw: string;
     try {
       raw = await readFile(this.file, 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-      this.#loaded = false;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.#loaded = true;
+        return;
+      }
       throw error;
     }
     let parsed: PersistedLearning;
     try {
       parsed = JSON.parse(raw) as PersistedLearning;
     } catch {
-      this.#loaded = false;
       throw new Error('game-learning-store-corrupt');
     }
     if (parsed.version !== 1 || !Array.isArray(parsed.games)) {
-      this.#loaded = false;
       throw new Error('game-learning-store-version-unsupported');
     }
     for (const item of parsed.games) {
       if (!item || typeof item.gameId !== 'string' || !Array.isArray(item.sessions)) {
-        this.#loaded = false;
         throw new Error('game-learning-store-invalid-record');
       }
       this.#games.set(item.gameId, { ...item, sessions: new Set(item.sessions) });
     }
+    this.#loaded = true;
   }
 
   async record(event: GameLearningEvent): Promise<GameLearningStats> {
