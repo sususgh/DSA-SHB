@@ -23,8 +23,16 @@ export async function handleGameLearningRoutes(
   input: RouteInput,
 ): Promise<RouteResult | undefined> {
   const { rest, method, body, url } = input;
-  if (rest !== 'game-learning' && rest !== 'game-learning/events') return undefined;
+  if (rest !== 'game-learning' && rest !== 'game-learning/events' && rest !== 'learning-consent') return undefined;
   try {
+    if (rest === 'learning-consent') {
+      if (method !== 'POST') return methodNotAllowed();
+      if (Buffer.byteLength(body ?? '', 'utf8') > BODY_MAX_BYTES) return payloadTooLarge();
+      const raw = parseObject(body);
+      if (!raw || typeof raw.enabled !== 'boolean') return invalidJson('enabled must be a boolean');
+      const consent = deps.learningWorker.setConsent(raw.enabled);
+      return okResult({ ok: true, consent });
+    }
     await deps.gameLearning.load();
     if (rest === 'game-learning') {
       if (method !== 'GET') return methodNotAllowed();
@@ -40,7 +48,12 @@ export async function handleGameLearningRoutes(
       ? raw.event as Parameters<typeof deps.gameLearning.record>[0]
       : raw as unknown as Parameters<typeof deps.gameLearning.record>[0];
     const stats = await deps.gameLearning.record(event);
-    return okResult({ ok: true, stats });
+    const memoryCandidate = await deps.learningWorker.ingest(event);
+    return okResult({
+      ok: true,
+      stats,
+      memoryCandidate: memoryCandidate ? { id: memoryCandidate.id, status: memoryCandidate.status } : null,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.startsWith('invalid-')) return failResult('bad-request', '游戏经验事件字段不合法');
