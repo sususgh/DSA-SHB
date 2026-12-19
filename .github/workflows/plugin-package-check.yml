@@ -1,0 +1,45 @@
+name: DSH plugin package validation
+
+on:
+  pull_request:
+    paths:
+      - "dsh-pet/**"
+      - "openapi.yaml"
+      - ".github/workflows/plugin-package-check.yml"
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to validate (for example v0.4.15)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dsh-pet
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run full npm package prepack gate
+        run: npm pack --dry-run
