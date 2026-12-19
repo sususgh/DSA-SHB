@@ -23,3 +23,5 @@ export {
 
 export { NeuralMemoryStore } from './neural-memory-store.ts';
 export { NeuralMemoryIndex, DEFAULT_MEMORY_POLICY, type EpisodicMemory, type MemoryEvidence, type MemoryModality, type MemoryStatus } from './neural-memory.ts';
+
+export { GameEventLearningWorker, type LearningConsentState } from './learning-worker.ts';
