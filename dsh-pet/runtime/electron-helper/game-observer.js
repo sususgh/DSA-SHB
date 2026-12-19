@@ -32,7 +32,7 @@ function createGameObserver({
   let selectedSourceId = '';
   let intervalMs = DEFAULT_INTERVAL_MS;
   let running = false;
-  let inFlight = false;
+  let inFlightGeneration = null;
   let generation = 0;
 
   const publish = (state, extra = {}) => {
@@ -54,8 +54,8 @@ function createGameObserver({
   }
 
   async function capture(expectedGeneration) {
-    if (!running || inFlight || expectedGeneration !== generation) return;
-    inFlight = true;
+    if (!running || inFlightGeneration === expectedGeneration || expectedGeneration !== generation) return;
+    inFlightGeneration = expectedGeneration;
     try {
       const sources = await desktopCapturer.getSources({
         types: ['window'],
@@ -88,7 +88,7 @@ function createGameObserver({
       publish('error');
       stop('capture-error');
     } finally {
-      inFlight = false;
+      if (inFlightGeneration === expectedGeneration) inFlightGeneration = null;
     }
   }
 
@@ -113,7 +113,6 @@ function createGameObserver({
     running = false;
     if (timer) clearTimer(timer);
     timer = undefined;
-    inFlight = false;
     publish('stopped', { reason });
   }
 
