@@ -58,8 +58,8 @@ Safety invariants:
 
 ## Remaining work — not shipped
 
-1. Connect model-generated vision/audio observations to candidate-memory creation; the current memory panel accepts user-entered notes.
-2. Implement a system-audio capture and event-classification adapter with explicit source selection.
+1. Connect model-generated vision observations to candidate-memory creation; the current memory panel accepts user-entered notes and the screen path hands frames to multimodal chat on demand.
+2. Add continuous system-audio event classification and priority danger alerts; the current system-audio path captures one explicit five-second sample and transcribes it through the configured ASR provider.
 3. Implement a user-reviewed learning worker that converts validated outcomes into memory candidates; autonomous learning is not yet running.
 4. Implement a real input-control adapter with a short-lived visible control lease and emergency stop.
 5. Add integration tests for permission revocation, panel lifecycle, and frame-to-chat handoff.
