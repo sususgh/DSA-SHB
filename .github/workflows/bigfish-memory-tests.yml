@@ -33,6 +33,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install locked development dependencies
+        working-directory: dsh-pet
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Type-check host integration and tests
+        working-directory: dsh-pet
+        run: npm run typecheck
       - name: Test episodic memory, persistence, and API routes
         working-directory: dsh-pet
         run: |
