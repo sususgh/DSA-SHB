@@ -20,7 +20,7 @@ export interface McpResult {
   isError?: boolean;
   [key: string]: unknown;
 }
-interface JsonRpcResponse { jsonrpc?: string; id?: number; result?: any; error?: { code: number; message: string; data?: unknown } }
+interface JsonRpcResponse { jsonrpc?: string; id?: number; result?: unknown; error?: { code: number; message: string; data?: unknown } }
 
 export class TinyFishMcpClient {
   #requestId = 0;
@@ -40,7 +40,7 @@ export class TinyFishMcpClient {
       capabilities: {},
       clientInfo: { name: 'dsh-bigfish', version: '0.1.0' },
     });
-    if (!result?.protocolVersion) throw new Error('tinyfish-invalid-initialize-response');
+    if (!isRecord(result) || typeof result.protocolVersion !== 'string') throw new Error('tinyfish-invalid-initialize-response');
     await this.#rpc('notifications/initialized', undefined, true);
     this.#initialized = true;
   }
@@ -48,19 +48,27 @@ export class TinyFishMcpClient {
   async listTools(): Promise<McpTool[]> {
     await this.initialize();
     const result = await this.#rpc('tools/list', {});
-    if (!Array.isArray(result?.tools)) throw new Error('tinyfish-invalid-tools-list');
-    return result.tools.filter((tool: any) => tool && typeof tool.name === 'string');
+    if (!isRecord(result) || !Array.isArray(result.tools)) throw new Error('tinyfish-invalid-tools-list');
+    const tools: McpTool[] = [];
+    for (const tool of result.tools) {
+      if (!isRecord(tool) || typeof tool.name !== 'string') continue;
+      const item: McpTool = { name: tool.name };
+      if (typeof tool.description === 'string') item.description = tool.description;
+      if (isRecord(tool.inputSchema)) item.inputSchema = tool.inputSchema;
+      tools.push(item);
+    }
+    return tools;
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<McpResult> {
     if (!name.trim()) throw new Error('tinyfish-tool-name-required');
     await this.initialize();
     const result = await this.#rpc('tools/call', { name, arguments: args });
-    if (!result || typeof result !== 'object') throw new Error('tinyfish-invalid-tool-result');
+    if (!isRecord(result)) throw new Error('tinyfish-invalid-tool-result');
     return result as McpResult;
   }
 
-  async #rpc(method: string, params?: unknown, notification = false): Promise<any> {
+  async #rpc(method: string, params?: unknown, notification = false): Promise<unknown> {
     const id = ++this.#requestId;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
@@ -96,10 +104,16 @@ export class TinyFishMcpClient {
       if (payload.id !== id) throw new Error('tinyfish-jsonrpc-id-mismatch');
       return payload.result;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') throw new Error('tinyfish-request-timeout');
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new Error('tinyfish-request-timeout', { cause: error });
+      }
       throw error;
     } finally {
       clearTimeout(timer);
     }
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
