@@ -97,6 +97,16 @@ Tests are in `scripts/tests/game-observer.test.mjs` and included in `npm run tes
 - Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, observer IPC/UI integration, verified minimized-window capture on Windows, game vision/telemetry-to-learning integration, OS input execution, live ChatGPT tool registration, autonomous game learning, game-event-to-priority-voice wiring, microphone streaming/STT integration, and voice-session UI.
 - Pairing broker is currently an in-process foundation, not a network service. Its QR payload must be consumed only by the authenticated DSH pairing endpoint; do not expose the secret in logs or analytics.
 
+### Electron observer IPC integration (2026-12-19)
+
+- Added `runtime/electron-helper/main/game-observer-ipc.js` and registered it from the Electron helper main process.
+- The preload bridge now exposes list/start/status/stop plus removable frame/state listeners to the helper renderer.
+- IPC accepts calls only from a BrowserWindow owned by the helper. It validates that the selected source is currently available, enforces one observer owner, and rejects stop requests from a different sender.
+- Frames are sent transiently to the owning helper window; this integration does not persist screenshots. The observer stops when its owner is destroyed or the helper begins quitting.
+- Added IPC tests for sanitized window listing, rejecting unknown windows, and owner-only start/stop; included them in `npm run test:scripts`.
+
+**Still pending:** a visible consent/window-picker UI must call these APIs; the current preload bridge is an integration surface, not a finished user-facing control. The Electron helper window is a pet overlay, so this does not yet provide the final DSH settings panel. No Windows 10/11 runtime test has been performed in this change, and minimized-game capture remains unverified.
+ 
 ## Delivery milestones
 
 1. Consent/lease state machine, shared QR/direct-DSH pairing foundation, and local experience-store foundation. (Core modules implemented; UI and live integration pending.)
