@@ -51,6 +51,7 @@ const { createTray } = require('./main/tray.js');
 const { createWindows } = require('./main/windows.js');
 const { registerIpc } = require('./main/ipc.js');
 const { registerGameObserverIpc } = require('./main/game-observer-ipc.js');
+const { registerBigFishRuntimeIpc } = require('./main/bigfish-runtime-ipc.js');
 const { createDisplaySync } = require('./main/displays.js');
 const { dshHomeDir, resolveUserDataDir } = require('./main/user-data.js');
 
@@ -305,7 +306,11 @@ app.whenReady().then(() => {
 
   registerIpc({ ipcMain, petWindows, shell, openTarget: OPEN_TARGET, petRoute: PET_ROUTE });
   const gameObserverIpc = registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer: electronApi.desktopCapturer, petWindows });
-  app.once('before-quit', () => gameObserverIpc.stop());
+  const bigFishRuntimeIpc = registerBigFishRuntimeIpc({ ipcMain, BrowserWindow, petWindows });
+  app.once('before-quit', () => {
+    gameObserverIpc.stop();
+    bigFishRuntimeIpc.stop();
+  });
   createDisplaySync({ screen, petWindows, dpi });
 
   // 冒烟自检（默认关闭）：DSH_PET_SMOKE=1 时延时截图到 DSH_PET_SMOKE_OUT 后退出，
