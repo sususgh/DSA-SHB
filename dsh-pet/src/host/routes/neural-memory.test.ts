@@ -5,7 +5,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NeuralMemoryStore } from '../game-agent/neural-memory-store.ts';
 import { handleNeuralMemoryRoutes } from './neural-memory.ts';
+import type { RouteResult } from '../http.ts';
 import type { PetRouteDeps, RouteInput } from './types.ts';
+
+function asRecord(value: unknown): Record<string, unknown> {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value));
+  return value as Record<string, unknown>;
+}
+
+function jsonObject(result: RouteResult | undefined): Record<string, unknown> {
+  assert.ok(result);
+  assert.equal(result.kind, 'json');
+  if (result.kind !== 'json') throw new Error('expected-json-route-result');
+  return asRecord(result.obj);
+}
 
 const evidence = [{
   modality: 'vision' as const,
@@ -36,18 +49,18 @@ describe('BigFish neural memory routes', () => {
         id: 'm1', sessionId: 's1', topicId: 'game-1', evidence,
       }));
       assert.equal(created?.kind, 'json');
-      assert.equal((created as any).obj.memory.status, 'candidate');
+      assert.equal(asRecord(jsonObject(created).memory).status, 'candidate');
 
       const hidden = await call('neural-memory', 'GET');
-      assert.equal((hidden as any).obj.memories.length, 0);
+      assert.equal((jsonObject(hidden).memories as unknown[]).length, 0);
 
       const verified = await call('neural-memory/verify', 'POST', JSON.stringify({
         id: 'm1', note: 'Checked by the user against the game replay.',
       }));
-      assert.equal((verified as any).obj.memory.status, 'verified');
+      assert.equal(asRecord(jsonObject(verified).memory).status, 'verified');
 
       const visible = await call('neural-memory', 'GET');
-      assert.equal((visible as any).obj.memories.length, 1);
+      assert.equal((jsonObject(visible).memories as unknown[]).length, 1);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -67,8 +80,8 @@ describe('BigFish neural memory routes', () => {
         body: JSON.stringify({ id: '', sessionId: 's', topicId: 'g', evidence }),
       });
       assert.equal(result?.kind, 'json');
-      assert.equal((result as any).status, 200);
-      assert.equal((result as any).obj.reason, 'bad-request');
+      assert.equal(jsonObject(result).status, 200);
+      assert.equal(jsonObject(result).reason, 'bad-request');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
