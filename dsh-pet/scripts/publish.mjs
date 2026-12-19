@@ -26,7 +26,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 
 // 直接交给 node 跑 npm 的 CLI 文件，不经 shell：安装路径含单引号时会传参切碎（dist.mjs 同因）。
-const npmCli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+// Resolve npm from PATH so setup-node's configured npm userconfig and auth token are honored.
+const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 /**
  * 预检失败统一出口。
@@ -46,7 +47,7 @@ function fail(message) {
  * @returns {string} 去掉首尾空白的 stdout。
  */
 function npmCapture(args) {
-  return execFileSync(process.execPath, [npmCli, ...args, '--registry', REGISTRY], {
+  return execFileSync(npmCommand, [...args, '--registry', REGISTRY], {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -60,8 +61,9 @@ const dryRun = flags.has('--dry-run');
 let user;
 try {
   user = npmCapture(['whoami']);
-} catch {
-  fail(`未登录 ${REGISTRY}。执行 npm login --registry ${REGISTRY} 后重试`);
+} catch (error) {
+  const detail = error?.stderr?.toString().trim() || error?.message || 'unknown npm error';
+  fail(`npm whoami failed for ${REGISTRY}: ${detail}`);
 }
 if (!user) fail(`未登录 ${REGISTRY}`);
 
@@ -93,7 +95,7 @@ if (dryRun) console.log('[publish] 模式:     --dry-run（不会真正上传）
 
 // prepack 会先跑 build / typecheck / lint / check:cycles / check:runtime / format:check /
 // check:openapi，输出很长，所以 stdio 直接继承给终端。
-const args = [npmCli, 'publish', '--registry', REGISTRY, '--access', 'public', '--tag', 'latest'];
+const args = ['publish', '--registry', REGISTRY, '--access', 'public', '--tag', 'latest'];
 if (dryRun) args.push('--dry-run');
-const child = spawn(process.execPath, args, { cwd: root, stdio: 'inherit' });
+const child = spawn(npmCommand, args, { cwd: root, stdio: 'inherit' });
 child.on('exit', (code) => process.exit(code ?? 0));
