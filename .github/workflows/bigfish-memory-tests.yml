@@ -16,6 +16,7 @@ on:
       - "dsh-pet/src/host/routes/types.ts"
       - "dsh-pet/src/host/index.ts"
       - ".github/workflows/bigfish-memory-tests.yml"
+      - ".github/workflows/bigfish-memory-tests.yml"
   push:
     branches:
       - "main"
