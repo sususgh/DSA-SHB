@@ -28,10 +28,13 @@ interface JsonRpcResponse {
 }
 
 export class TinyFishMcpClient {
-  #requestId = 0;
-  #sessionId?: string;
-  #initialized = false;
+  declare private requestId: number;
+  declare private sessionId: string | undefined;
+  declare private initialized: boolean;
   constructor(private readonly config: TinyFishConfig) {
+    this.requestId = 0;
+    this.sessionId = undefined;
+    this.initialized = false;
     const url = new URL(config.endpoint);
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('tinyfish-invalid-endpoint-protocol');
     if (
@@ -43,21 +46,21 @@ export class TinyFishMcpClient {
   }
 
   async initialize(): Promise<void> {
-    if (this.#initialized) return;
-    const result = await this.#rpc('initialize', {
+    if (this.initialized) return;
+    const result = await this.rpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
       clientInfo: { name: 'dsh-bigfish', version: '0.1.0' },
     });
     if (!isRecord(result) || typeof result.protocolVersion !== 'string')
       throw new Error('tinyfish-invalid-initialize-response');
-    await this.#rpc('notifications/initialized', undefined, true);
-    this.#initialized = true;
+    await this.rpc('notifications/initialized', undefined, true);
+    this.initialized = true;
   }
 
   async listTools(): Promise<McpTool[]> {
     await this.initialize();
-    const result = await this.#rpc('tools/list', {});
+    const result = await this.rpc('tools/list', {});
     if (!isRecord(result) || !Array.isArray(result.tools)) throw new Error('tinyfish-invalid-tools-list');
     const tools: McpTool[] = [];
     for (const tool of result.tools) {
@@ -73,19 +76,19 @@ export class TinyFishMcpClient {
   async callTool(name: string, args: Record<string, unknown>): Promise<McpResult> {
     if (!name.trim()) throw new Error('tinyfish-tool-name-required');
     await this.initialize();
-    const result = await this.#rpc('tools/call', { name, arguments: args });
+    const result = await this.rpc('tools/call', { name, arguments: args });
     if (!isRecord(result)) throw new Error('tinyfish-invalid-tool-result');
     return result as McpResult;
   }
 
-  async #rpc(method: string, params?: unknown, notification = false): Promise<unknown> {
-    const id = ++this.#requestId;
+  private async rpc(method: string, params?: unknown, notification = false): Promise<unknown> {
+    const id = ++this.requestId;
     const headers: Record<string, string> = {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
     };
     if (this.config.bearerToken) headers.authorization = `Bearer ${this.config.bearerToken}`;
-    if (this.#sessionId) headers['mcp-session-id'] = this.#sessionId;
+    if (this.sessionId) headers['mcp-session-id'] = this.sessionId;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.config.timeoutMs ?? 15000);
     try {
@@ -103,7 +106,7 @@ export class TinyFishMcpClient {
       if (response.status === 202 && notification) return undefined;
       if (!response.ok) throw new Error(`tinyfish-http-${response.status}`);
       const session = response.headers.get('mcp-session-id');
-      if (session) this.#sessionId = session;
+      if (session) this.sessionId = session;
       if (notification || response.status === 204) return undefined;
       const type = response.headers.get('content-type') ?? '';
       let payload: JsonRpcResponse;
