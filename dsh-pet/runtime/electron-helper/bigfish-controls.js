@@ -11,7 +11,7 @@
     { name: 'microphone', label: '麦克风 / 听觉输入', detail: '允许使用现有按住说话与语音识别功能。', active: true },
     { name: 'systemAudio', label: '系统声音识别', detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。', active: true },
     { name: 'backgroundLearning', label: '后台学习', detail: '仅把已校验的结构化游戏事件写成待审核记忆候选；每 10 秒续租，helper 关闭后 30 秒自动失效。', active: true },
-    { name: 'inputControl', label: '键鼠行动', detail: '受控键鼠执行器尚未接入，当前不会模拟键鼠操作。', active: false },
+    { name: 'inputControl', label: '键鼠行动', detail: '仅对你选择且当前位于前台的 Windows 游戏窗口发送白名单按键或鼠标点击；控制租约最长 5 秒。', active: true },
   ];
 
   function make(tag, className, text) {
@@ -133,6 +133,7 @@
       panel.appendChild(statusLine);
 
       const capabilityButtons = new Map();
+      let inputLeaseActive = false;
       for (const item of CAPABILITIES) {
         const row = make('div', 'bf-row');
         const copy = make('div');
@@ -188,6 +189,54 @@
       panel.appendChild(preview);
       const gameState = make('div', 'bf-muted', '游戏观察尚未启动。');
       panel.appendChild(gameState);
+
+      panel.appendChild(make('div', 'bf-section', '行动神经 · Windows 键鼠控制'));
+      panel.appendChild(make('p', 'bf-muted', '先在上方选择游戏窗口并开启“键鼠行动”授权，再启动 5 秒控制租约。操作前请手动把游戏窗口置于前台；窗口失去前台焦点时，系统会拒绝输入。'));
+      const inputActions = make('div', 'bf-actions');
+      const inputStart = button('启动 5 秒控制');
+      const inputStop = button('紧急停止', 'bf-danger');
+      const inputClick = button('鼠标左键点击');
+      inputActions.append(inputStart, inputStop, inputClick);
+      panel.appendChild(inputActions);
+      const inputKeys = make('div', 'bf-actions');
+      const inputKeyButtons = new Map();
+      for (const key of ['W', 'A', 'S', 'D', 'SPACE', 'E', 'F', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'ENTER', 'ESC']) {
+        const control = button(key);
+        control.disabled = true;
+        control.addEventListener('click', async () => {
+          try { await window.petBridge.tapBigFishKey(key); inputState.textContent = '已发送 ' + key + '；每次按键都会重新校验目标窗口前台状态。'; }
+          catch (error) { inputLeaseActive = false; syncInputControls(); inputState.textContent = '按键被拒绝：' + String(error && error.message || error); }
+        });
+        inputKeyButtons.set(key, control);
+        inputKeys.appendChild(control);
+      }
+      panel.appendChild(inputKeys);
+      const inputState = make('div', 'bf-muted', '键鼠控制尚未启动。');
+      panel.appendChild(inputState);
+      const syncInputControls = () => {
+        inputStart.disabled = !gameSelect.value || capabilityButtons.get('inputControl')?.getAttribute('aria-pressed') !== 'true' || inputLeaseActive;
+        inputStop.disabled = !inputLeaseActive;
+        inputClick.disabled = !inputLeaseActive;
+        for (const control of inputKeyButtons.values()) control.disabled = !inputLeaseActive;
+      };
+      inputStart.addEventListener('click', async () => {
+        if (!gameSelect.value) { inputState.textContent = '请先刷新并选择游戏窗口。'; return; }
+        try {
+          const lease = await window.petBridge.startBigFishInput({ sourceId: gameSelect.value });
+          inputLeaseActive = lease.state === 'active';
+          syncInputControls();
+          inputState.textContent = '控制租约已开启：' + lease.target + '，最长 ' + lease.leaseMs + ' 毫秒。请保持该游戏窗口在前台。';
+        } catch (error) { inputLeaseActive = false; syncInputControls(); inputState.textContent = '启动控制失败：' + String(error && error.message || error); }
+      });
+      inputStop.addEventListener('click', async () => {
+        try { await window.petBridge.stopBigFishInput(); } catch (_) {}
+        inputLeaseActive = false; syncInputControls(); inputState.textContent = '已紧急停止键鼠控制。';
+      });
+      inputClick.addEventListener('click', async () => {
+        try { await window.petBridge.clickBigFishTarget(); inputState.textContent = '已在当前光标位置发送左键点击。'; }
+        catch (error) { inputLeaseActive = false; syncInputControls(); inputState.textContent = '鼠标点击被拒绝：' + String(error && error.message || error); }
+      });
+      gameSelect.addEventListener('change', () => { if (inputLeaseActive) void window.petBridge.stopBigFishInput().catch(() => {}); inputLeaseActive = false; syncInputControls(); });
 
       panel.appendChild(make('div', 'bf-section', '听觉神经 · 语音交互'));
       const micActions = make('div', 'bf-actions');
@@ -321,6 +370,8 @@
         refreshWindows.disabled = state.capabilities.screenObservation !== true;
         startGame.disabled = state.capabilities.screenObservation !== true;
         analyzeGame.disabled = state.capabilities.screenObservation !== true || !this.bigFishLastFrame;
+        if (state.capabilities.inputControl !== true && inputLeaseActive) { void window.petBridge.stopBigFishInput().catch(() => {}); inputLeaseActive = false; }
+        syncInputControls();
         startMic.disabled = state.capabilities.microphone !== true;
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
@@ -519,6 +570,9 @@
       stopAll.addEventListener('click', async () => {
         try {
           try { await window.petBridge.stopGameObserver(); } catch (_) {}
+          try { await window.petBridge.stopBigFishInput(); } catch (_) {}
+          inputLeaseActive = false;
+          syncInputControls();
           this.stopBigFishAudioCapture();
           await stopLearningHeartbeat();
           const state = await window.petBridge.stopBigFishCapabilities();
@@ -612,6 +666,7 @@
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
       this.stopBigFishAudioCapture();
+      void window.petBridge?.stopBigFishInput?.().catch(() => {});
       this.bigFishPanel.remove();
       this.bigFishPanel = null;
       this.bigFishPanelOpen = false;

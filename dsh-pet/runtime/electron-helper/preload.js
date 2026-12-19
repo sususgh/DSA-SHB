@@ -76,6 +76,19 @@ contextBridge.exposeInMainWorld('petBridge', {
   stopGameObserver() {
     return ipcRenderer.invoke('pet:game-observer-stop');
   },
+  // Windows 键鼠行动：必须先明确选择窗口并开启会话授权；每个动作由主进程再次校验前台窗口。
+  startBigFishInput(options) {
+    return ipcRenderer.invoke('pet:bigfish-input-start', options);
+  },
+  tapBigFishKey(key) {
+    return ipcRenderer.invoke('pet:bigfish-input-tap', key);
+  },
+  clickBigFishTarget() {
+    return ipcRenderer.invoke('pet:bigfish-input-click');
+  },
+  stopBigFishInput() {
+    return ipcRenderer.invoke('pet:bigfish-input-stop');
+  },
   onGameFrame(cb) {
     const listener = (_event, frame) => cb(frame);
     ipcRenderer.on('pet:game-frame', listener);

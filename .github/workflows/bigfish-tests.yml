@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - "feature/bigfish-2-control-center"
+      - "feature/bigfish-windows-input-control"
     paths:
       - "dsh-pet/runtime/electron-helper/**"
       - "dsh-pet/scripts/tests/**"
@@ -21,7 +22,10 @@ permissions:
 
 jobs:
   bigfish-runtime:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,13 +39,27 @@ jobs:
           node --check runtime/electron-helper/main/bigfish-runtime-ipc.js
           node --check runtime/electron-helper/main/game-observer-ipc.js
           node --check runtime/electron-helper/main.js
+          node --check runtime/electron-helper/windows-input.js
+          node --check runtime/electron-helper/main/windows-input-ipc.js
           node --check runtime/electron-helper/sprite/menu.js
           node --check runtime/electron-helper/sprite/input.js
+      - name: Compile Windows SendInput interop (Windows runner only)
+        if: runner.os == 'Windows'
+        working-directory: dsh-pet
+        shell: pwsh
+        run: |
+          $env:BIGFISH_ACTION = "validate"
+          $env:BIGFISH_TARGET_HWND = "0"
+          $env:BIGFISH_KEY = "0"
+          node -e "const { execFileSync } = require('node:child_process'); const { encodePowerShell, POWERSHELL_SOURCE } = require('./runtime/electron-helper/windows-input.js'); execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-EncodedCommand',encodePowerShell(POWERSHELL_SOURCE)], { stdio: 'inherit' });"
       - name: Test capability and game-observer lifecycle
         working-directory: dsh-pet
+        shell: bash
         run: |
           node --test \
             scripts/tests/bigfish-runtime.test.mjs \
             scripts/tests/bigfish-runtime-ipc.test.mjs \
             scripts/tests/game-observer.test.mjs \
-            scripts/tests/game-observer-ipc.test.mjs
+            scripts/tests/game-observer-ipc.test.mjs \
+            scripts/tests/windows-input.test.mjs \
+            scripts/tests/windows-input-ipc.test.mjs
