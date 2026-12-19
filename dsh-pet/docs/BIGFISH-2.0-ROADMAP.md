@@ -36,17 +36,22 @@ Safety invariants:
 - This controller does not itself capture media or inject input. Each adapter must
   check the controller before performing sensitive work.
 
-## Later phases
+## Implemented in the control-center slice
 
-1. Connect the pet UI to capability controls and show a persistent visible indicator.
-2. Connect selected-window frames to a real vision provider, with bounded sampling.
-3. Add push-to-talk and opt-in system-audio event detection.
-4. Integrate verified episodic memory and user-reviewed learning.
-5. Add input actions only behind a short-lived, visible, revocable control lease.
+- Add a visible BigFish 2.0 console to the desktop pet context menu.
+- Show session permission state and explicit per-capability controls.
+- Keep system audio, background learning, and input control visibly marked as not connected.
+- Gate game-window listing and continuous game capture behind the screen-observation permission.
+- Stop the game observer immediately when screen-observation permission is revoked or all permissions are stopped.
+- Add an explicit action to send a one-time desktop screenshot or the latest selected-game frame into the existing multimodal chat dialog.
+- Gate push-to-talk on the microphone permission. Speech recognition continues to use the existing chat microphone path.
 
-## Current implementation boundary
+## Remaining work — not shipped
 
-The capability controller and its IPC contract are implemented and unit-tested.
-The UI controls, visible permission indicator, actual vision/audio providers,
-persistent verified memory integration, and Windows 10/11 end-to-end acceptance
-tests are not yet complete. Do not describe those later phases as shipped.
+1. Implement a system-audio capture and event-classification adapter with explicit source selection.
+2. Integrate a verified episodic-memory store and a user-reviewed learning worker; the existing chat memory is not equivalent to this.
+3. Implement a real input-control adapter with a short-lived visible control lease and emergency stop.
+4. Add integration tests for permission revocation, panel lifecycle, and frame-to-chat handoff.
+5. Build and verify Windows 10/11 installers and test DSH-close versus standalone lifecycle on real machines.
+
+The visible control console and the screen/microphone paths are now wired to existing desktop capabilities. System audio, autonomous learning, keyboard/mouse execution, and real-machine acceptance remain incomplete and must not be described as shipped.
