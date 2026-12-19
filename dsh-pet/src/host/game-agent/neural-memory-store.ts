@@ -13,34 +13,38 @@ interface PersistedNeuralMemory {
  * Raw frames/audio are never persisted; only bounded summaries and provenance are stored.
  */
 export class NeuralMemoryStore {
-  #index = new NeuralMemoryIndex();
-  #loaded = false;
-  #loadPromise: Promise<void> | undefined;
-  #writeQueue: Promise<void> = Promise.resolve();
+  declare private index: NeuralMemoryIndex;
+  declare private loaded: boolean;
+  declare private loadPromise: Promise<void> | undefined;
+  declare private writeQueue: Promise<void>;
   readonly file: string;
 
   constructor(file: string) {
     this.file = file;
+    this.index = new NeuralMemoryIndex();
+    this.loaded = false;
+    this.loadPromise = undefined;
+    this.writeQueue = Promise.resolve();
   }
 
   async load(): Promise<void> {
-    if (this.#loaded) return;
-    if (this.#loadPromise) return this.#loadPromise;
-    this.#loadPromise = this.#readPersisted();
+    if (this.loaded) return;
+    if (this.loadPromise) return this.loadPromise;
+    this.loadPromise = this.readPersisted();
     try {
-      await this.#loadPromise;
+      await this.loadPromise;
     } finally {
-      this.#loadPromise = undefined;
+      this.loadPromise = undefined;
     }
   }
 
-  async #readPersisted(): Promise<void> {
+  private async readPersisted(): Promise<void> {
     let raw: string;
     try {
       raw = await readFile(this.file, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        this.#loaded = true;
+        this.loaded = true;
         return;
       }
       throw error;
@@ -60,7 +64,7 @@ export class NeuralMemoryStore {
       if (!item || typeof item.id !== 'string' || !Array.isArray(item.evidence)) {
         throw new Error('neural-memory-store-invalid-record');
       }
-      const candidate = this.#index.addCandidate({
+      const candidate = this.index.addCandidate({
         id: item.id,
         sessionId: item.sessionId,
         topicId: item.topicId,
@@ -68,19 +72,19 @@ export class NeuralMemoryStore {
         now: item.createdAt,
       });
       if (item.status === 'verified') {
-        this.#index.verify(
+        this.index.verify(
           item.id,
           item.verificationNote ?? 'restored verified memory',
           item.verifiedAt ?? item.createdAt,
         );
       } else if (item.status === 'rejected') {
-        this.#index.reject(item.id, item.verificationNote ?? 'restored rejected memory');
+        this.index.reject(item.id, item.verificationNote ?? 'restored rejected memory');
       } else if (item.status !== 'candidate') {
         throw new Error('neural-memory-store-invalid-status');
       }
       void candidate;
     }
-    this.#loaded = true;
+    this.loaded = true;
   }
 
   async addCandidate(input: {
@@ -91,28 +95,28 @@ export class NeuralMemoryStore {
     now?: number;
   }): Promise<EpisodicMemory> {
     await this.load();
-    const item = this.#index.addCandidate(input);
-    await this.#persist();
+    const item = this.index.addCandidate(input);
+    await this.persist();
     return item;
   }
 
   async verify(id: string, note: string, now = Date.now()): Promise<EpisodicMemory> {
     await this.load();
-    const item = this.#index.verify(id, note, now);
-    await this.#persist();
+    const item = this.index.verify(id, note, now);
+    await this.persist();
     return item;
   }
 
   async reject(id: string, note: string): Promise<EpisodicMemory> {
     await this.load();
-    const item = this.#index.reject(id, note);
-    await this.#persist();
+    const item = this.index.reject(id, note);
+    await this.persist();
     return item;
   }
 
   async list(options: { topicId?: string; includeCandidates?: boolean } = {}): Promise<EpisodicMemory[]> {
     await this.load();
-    return this.#index
+    return this.index
       .list()
       .filter(
         (item) =>
@@ -123,19 +127,19 @@ export class NeuralMemoryStore {
 
   async retrieve(topicId: string): Promise<EpisodicMemory[]> {
     await this.load();
-    return this.#index.retrieve(topicId);
+    return this.index.retrieve(topicId);
   }
 
-  async #persist(): Promise<void> {
-    const snapshot: PersistedNeuralMemory = { version: 1, items: this.#index.list() };
+  private async persist(): Promise<void> {
+    const snapshot: PersistedNeuralMemory = { version: 1, items: this.index.list() };
     const write = async (): Promise<void> => {
       await mkdir(dirname(this.file), { recursive: true });
       const temporary = this.file + '.tmp';
       await writeFile(temporary, JSON.stringify(snapshot, null, 2), { encoding: 'utf8', mode: 0o600 });
       await rename(temporary, this.file);
     };
-    const pending = this.#writeQueue.then(write, write);
-    this.#writeQueue = pending.catch(() => undefined);
+    const pending = this.writeQueue.then(write, write);
+    this.writeQueue = pending.catch(() => undefined);
     await pending;
   }
 }
