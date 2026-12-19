@@ -49,7 +49,7 @@ export class GameLearningStore {
   declare private loaded: boolean;
   declare private loadPromise: Promise<void> | undefined;
   declare private writeQueue: Promise<void>;
-  readonly file: string;
+  declare readonly file: string;
 
   constructor(file: string) {
     this.file = file;
