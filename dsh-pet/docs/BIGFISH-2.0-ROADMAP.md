@@ -46,12 +46,22 @@ Safety invariants:
 - Add an explicit action to send a one-time desktop screenshot or the latest selected-game frame into the existing multimodal chat dialog.
 - Gate push-to-talk on the microphone permission. Speech recognition continues to use the existing chat microphone path.
 
+## Verified episodic memory — persisted implementation
+
+- Add an atomic local JSON store for candidate, verified, and rejected episodic memories.
+- Restore verification state on restart and reject corrupted/unsupported storage rather than silently trusting it.
+- Store only bounded text summaries, timestamps, model/source provenance, confidence, and review notes; raw image/audio payloads are not persisted.
+- Expose local host routes to create candidates, list verified memories, explicitly verify, and reject.
+- Retrieval defaults to verified memories only; candidates are visible only when the caller explicitly requests them.
+- Add tests for persistence, confidence gates, rejected-state restoration, corrupted files, and route-level verification.
+
 ## Remaining work — not shipped
 
-1. Implement a system-audio capture and event-classification adapter with explicit source selection.
-2. Integrate a verified episodic-memory store and a user-reviewed learning worker; the existing chat memory is not equivalent to this.
-3. Implement a real input-control adapter with a short-lived visible control lease and emergency stop.
-4. Add integration tests for permission revocation, panel lifecycle, and frame-to-chat handoff.
-5. Build and verify Windows 10/11 installers and test DSH-close versus standalone lifecycle on real machines.
+1. Connect the memory review API to a visible desktop panel and a real model-generated observation pipeline.
+2. Implement a system-audio capture and event-classification adapter with explicit source selection.
+3. Implement a user-reviewed learning worker that converts validated outcomes into memory candidates; autonomous learning is not yet running.
+4. Implement a real input-control adapter with a short-lived visible control lease and emergency stop.
+5. Add integration tests for permission revocation, panel lifecycle, and frame-to-chat handoff.
+6. Build and verify Windows 10/11 installers and test DSH-close versus standalone lifecycle on real machines.
 
 The visible control console and the screen/microphone paths are now wired to existing desktop capabilities. System audio, autonomous learning, keyboard/mouse execution, and real-machine acceptance remain incomplete and must not be described as shipped.
