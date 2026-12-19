@@ -5,15 +5,14 @@ on:
     branches:
       - "main"
     paths:
-      - "dsh-pet/runtime/electron-helper/**"
-      - "dsh-pet/scripts/tests/**"
-      - "dsh-pet/src/host/game-agent/**"
-      - "dsh-pet/src/host/routes/**"
-      - "dsh-pet/src/host/servers/tinyfish-mcp.ts"
       - ".github/workflows/format-bigfish.yml"
 
 permissions:
   contents: write
+
+concurrency:
+  group: bigfish-format-main
+  cancel-in-progress: false
 
 jobs:
   format:
