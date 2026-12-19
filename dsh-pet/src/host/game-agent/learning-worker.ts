@@ -13,9 +13,9 @@ export interface LearningConsentState {
  * It does not run a model, capture media, call the cloud, or verify its own output.
  */
 export class GameEventLearningWorker {
-  readonly memory: NeuralMemoryStore;
-  readonly leaseMs: number;
-  readonly now: () => number;
+  declare readonly memory: NeuralMemoryStore;
+  declare readonly leaseMs: number;
+  declare readonly now: () => number;
   declare private leaseUntil: number;
 
   constructor(memory: NeuralMemoryStore, options: { leaseMs?: number; now?: () => number } = {}) {
