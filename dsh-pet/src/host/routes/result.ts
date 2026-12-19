@@ -25,6 +25,7 @@ export type ResultReason =
   | 'lock-required'
   | 'locked'
   | 'method-not-allowed'
+  | 'memory-not-found'
   | 'no-sleep-animations'
   | 'payload-too-large'
   | 'pet-not-displayed'
