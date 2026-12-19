@@ -35,10 +35,13 @@ jobs:
           node-version: "22"
       - name: Install locked development dependencies
         working-directory: dsh-pet
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false
       - name: Type-check host integration and tests
         working-directory: dsh-pet
         run: npm run typecheck
+      - name: Syntax-check desktop control console
+        working-directory: dsh-pet
+        run: node --check runtime/electron-helper/bigfish-controls.js
       - name: Test episodic memory, persistence, and API routes
         working-directory: dsh-pet
         run: |
