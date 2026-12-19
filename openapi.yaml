@@ -98,6 +98,10 @@ tags:
     description: 语音合成——参数校验、排队与缓存都在宿主，成功时直接返回 mp3 文件
   - name: Memory
     description: 长期记忆实现目录——第三方注册进来，配置项 memoryProvider 的取值来源
+  - name: GameLearning
+    description: 本地结构化游戏事件记录与用户授权学习
+  - name: NeuralMemory
+    description: 经置信度与人工审核门控的情景记忆
 
 paths:
   /dsh-pet-7340/state:
@@ -3533,6 +3537,291 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/learning-consent:
+    post:
+      tags: [GameLearning]
+      operationId: setLearningConsent
+      summary: 设置本地游戏事件学习授权
+      description: 只更新本地短时授权租约；关闭授权会立即停止后续事件写入。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        "200":
+          description: 授权状态
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, consent]
+                properties:
+                  ok:
+                    type: boolean
+                  consent:
+                    type: object
+                    required: [enabled, expiresAt]
+                    properties:
+                      enabled:
+                        type: boolean
+                      expiresAt:
+                        type: integer
+                        description: 授权租约过期时间（epoch ms）；未授权时为 0
+        "400":
+          description: 请求体不是合法 JSON 或 enabled 不是布尔值
+        "405":
+          description: 只允许 POST
+        "413":
+          description: 请求体超过 16 KiB
+
+  /dsh-pet-7340/game-learning:
+    get:
+      tags: [GameLearning]
+      operationId: getGameLearningStats
+      summary: 查询本地游戏经验统计
+      parameters:
+        - name: gameId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 指定游戏 ID；省略时返回最近更新的游戏统计列表
+      responses:
+        "200":
+          description: 游戏经验统计
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, stats]
+                properties:
+                  ok:
+                    type: boolean
+                  stats:
+                    oneOf:
+                      - type: array
+                        items:
+                          type: object
+                      - type: object
+        "405":
+          description: 只允许 GET
+
+  /dsh-pet-7340/game-learning/events:
+    post:
+      tags: [GameLearning]
+      operationId: recordGameLearningEvent
+      summary: 记录一条结构化游戏事件
+      description: 不接收截图、音频或任意文件；仅记录经过字段校验的紧凑事件指标。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [event]
+                  properties:
+                    event:
+                      $ref: "#/components/schemas/GameLearningEvent"
+                - $ref: "#/components/schemas/GameLearningEvent"
+      responses:
+        "200":
+          description: 事件已记录；若学习授权有效，会同时生成待审核记忆候选
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, stats, memoryCandidate]
+                properties:
+                  ok:
+                    type: boolean
+                  stats:
+                    $ref: "#/components/schemas/GameLearningStats"
+                  memoryCandidate:
+                    oneOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: string
+                          status:
+                            type: string
+                            enum: [candidate]
+                      - type: "null"
+        "400":
+          description: 事件字段无效或请求体不是合法 JSON
+        "405":
+          description: 只允许 POST
+        "413":
+          description: 请求体超过 16 KiB
+
+  /dsh-pet-7340/neural-memory:
+    get:
+      tags: [NeuralMemory]
+      operationId: listNeuralMemories
+      summary: 查询情景记忆
+      parameters:
+        - name: topicId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: includeCandidates
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: 显式设为 true 才返回尚未审核的候选记忆
+      responses:
+        "200":
+          description: 记忆列表；默认只返回 verified 状态
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, memories]
+                properties:
+                  ok:
+                    type: boolean
+                  memories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EpisodicMemory"
+        "405":
+          description: 只允许 GET
+
+  /dsh-pet-7340/neural-memory/candidates:
+    post:
+      tags: [NeuralMemory]
+      operationId: addNeuralMemoryCandidate
+      summary: 新增待审核的情景记忆候选
+      description: 仅接受短文本摘要和来源证据；不持久化原始截图或音频。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, sessionId, topicId, evidence]
+              properties:
+                id:
+                  type: string
+                sessionId:
+                  type: string
+                topicId:
+                  type: string
+                evidence:
+                  type: array
+                  minItems: 1
+                  maxItems: 16
+                  items:
+                    $ref: "#/components/schemas/MemoryEvidence"
+                now:
+                  type: integer
+                  description: 可选的观测时间（epoch ms）
+      responses:
+        "200":
+          description: 已创建候选记忆
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, memory]
+                properties:
+                  ok:
+                    type: boolean
+                  memory:
+                    $ref: "#/components/schemas/EpisodicMemory"
+        "400":
+          description: 记忆身份、证据或摘要字段无效
+        "405":
+          description: 只允许 POST
+        "413":
+          description: 请求体超过 32 KiB
+
+  /dsh-pet-7340/neural-memory/verify:
+    post:
+      tags: [NeuralMemory]
+      operationId: verifyNeuralMemory
+      summary: 人工确认一条记忆候选
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, note]
+              properties:
+                id:
+                  type: string
+                note:
+                  type: string
+                now:
+                  type: integer
+                  description: 可选的审核时间（epoch ms）
+      responses:
+        "200":
+          description: 已确认或返回业务失败原因
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  memory:
+                    $ref: "#/components/schemas/EpisodicMemory"
+                  reason:
+                    type: string
+        "405":
+          description: 只允许 POST
+        "413":
+          description: 请求体超过 32 KiB
+
+  /dsh-pet-7340/neural-memory/reject:
+    post:
+      tags: [NeuralMemory]
+      operationId: rejectNeuralMemory
+      summary: 拒绝一条记忆候选
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, note]
+              properties:
+                id:
+                  type: string
+                note:
+                  type: string
+      responses:
+        "200":
+          description: 已拒绝或返回业务失败原因
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  memory:
+                    $ref: "#/components/schemas/EpisodicMemory"
+                  reason:
+                    type: string
+        "405":
+          description: 只允许 POST
+        "413":
+          description: 请求体超过 32 KiB
+
 components:
   parameters:
     PetIdQuery:
@@ -5016,6 +5305,111 @@ components:
           type: string
           description: "失败原因（如 `bad-request` / `todo-not-found`）"
         message:
+          type: string
+
+    GameLearningEvent:
+      type: object
+      required: [sessionId, gameId, kind]
+      properties:
+        sessionId:
+          type: string
+          maxLength: 128
+        gameId:
+          type: string
+          maxLength: 128
+        kind:
+          type: string
+          enum: [shot, hit, miss, death, enemy-seen, movement]
+        at:
+          type: integer
+          description: 事件时间（epoch ms）
+        enemyType:
+          type: string
+        distance:
+          type: number
+        reactionMs:
+          type: number
+        movement:
+          type: object
+          required: [x, y]
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+
+    GameLearningStats:
+      type: object
+      required: [gameId, sessions, shots, hits, misses, deaths, enemies, movementSamples, averageReactionMs, accuracy, updatedAt]
+      properties:
+        gameId:
+          type: string
+        sessions:
+          type: integer
+        shots:
+          type: integer
+        hits:
+          type: integer
+        misses:
+          type: integer
+        deaths:
+          type: integer
+        enemies:
+          type: object
+          additionalProperties:
+            type: integer
+        movementSamples:
+          type: integer
+        averageReactionMs:
+          type: [number, "null"]
+        accuracy:
+          type: [number, "null"]
+        updatedAt:
+          type: integer
+
+    MemoryEvidence:
+      type: object
+      required: [modality, sourceId, observedAt, modelId, confidence, summary]
+      properties:
+        modality:
+          type: string
+          enum: [vision, audio, text, action]
+        sourceId:
+          type: string
+        observedAt:
+          type: integer
+        modelId:
+          type: string
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        summary:
+          type: string
+          maxLength: 1000
+
+    EpisodicMemory:
+      type: object
+      required: [id, sessionId, topicId, evidence, status, createdAt]
+      properties:
+        id:
+          type: string
+        sessionId:
+          type: string
+        topicId:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemoryEvidence"
+        status:
+          type: string
+          enum: [candidate, verified, rejected]
+        createdAt:
+          type: integer
+        verifiedAt:
+          type: integer
+        verificationNote:
           type: string
 
     TodoRemovedResponse:
