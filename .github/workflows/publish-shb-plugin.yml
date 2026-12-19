@@ -1,0 +1,67 @@
+name: publish-shb-plugin
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-shb-plugin
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org/"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Verify npm publishing credential
+        working-directory: dsh-pet
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Repository secret NPM_TOKEN is missing. Add an npm granular access token with publish permission for @sususgh/shb."
+            exit 1
+          fi
+          npm whoami --registry https://registry.npmjs.org/
+
+      - name: Install dependencies
+        working-directory: dsh-pet
+        run: pnpm install --frozen-lockfile
+
+      - name: Publish SHB to npm
+        working-directory: dsh-pet
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/publish.mjs
+
+      - name: Verify published package
+        working-directory: dsh-pet
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          for attempt in 1 2 3 4 5 6; do
+            if [ "$(npm view "@sususgh/shb@$VERSION" version --registry https://registry.npmjs.org/ 2>/dev/null || true)" = "$VERSION" ]; then
+              echo "Published and verified: @sususgh/shb@$VERSION"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::npm publish command completed but registry verification did not find @sususgh/shb@$VERSION."
+          exit 1
