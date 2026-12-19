@@ -26,7 +26,7 @@ const POWERSHELL_SOURCE = [
 "}",
 "'@",
 "$h = [IntPtr]::new([Int64]$env:BIGFISH_TARGET_HWND)",
-"if ($env:BIGFISH_ACTION -eq 'tap') { [BigFishNativeInput]::Tap($h,[UInt16]$env:BIGFISH_KEY) } elseif ($env:BIGFISH_ACTION -eq 'click') { [BigFishNativeInput]::Click($h) } else { throw 'unsupported-action' }"
+"if ($env:BIGFISH_ACTION -eq 'tap') { [BigFishNativeInput]::Tap($h,[UInt16]$env:BIGFISH_KEY) } elseif ($env:BIGFISH_ACTION -eq 'click') { [BigFishNativeInput]::Click($h) } elseif ($env:BIGFISH_ACTION -eq 'validate') { Write-Output 'BigFish SendInput interop compiled.' } else { throw 'unsupported-action' }"
 ].join("\n");
 function encodePowerShell(script) { return Buffer.from(script, 'utf16le').toString('base64'); }
 function createWindowsInputController({ platform=process.platform, desktopCapturer, execFile=nodeExecFile, setTimer=setTimeout, clearTimer=clearTimeout, leaseMs=5000 }={}) {
@@ -60,4 +60,4 @@ function createWindowsInputController({ platform=process.platform, desktopCaptur
   }
   return { start, tapKey(key){return perform('tap',String(key||'').toUpperCase());}, click(){return perform('click');}, stop, getStatus(){return {state:active?'active':'stopped',target:target?.name||null};} };
 }
-module.exports={ALLOWED_KEYS,createWindowsInputController,encodePowerShell};
+module.exports={ALLOWED_KEYS,POWERSHELL_SOURCE,createWindowsInputController,encodePowerShell};
