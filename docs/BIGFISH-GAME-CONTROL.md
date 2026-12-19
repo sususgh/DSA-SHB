@@ -57,11 +57,35 @@ Game Vision -> state estimate -> planner -> typed action -> observed result -> e
 
 Game-specific memories are stored separately from personal/shared conversational memory. The learner records verified observations, action/outcome pairs, confidence, game/version/window identity, and provenance. It must not treat a failed guess as a fact. Model training is a later opt-in phase; experience logging and retrieval are not themselves neural-network training.
 
+## Live voice companion
+
+BigFish uses the DSH plugin's existing audio/TTS pipeline; it must not create a second speech engine or bypass the user's selected voice, volume, and notification settings.
+
+### Voice behaviors
+
+- **Speak every assistant reply:** reuse the completed-reply narration work in PR #1. The user can enable/disable automatic reading, choose the existing voice/volume, and decide whether replies are spoken while the DSH window is foregrounded. Do not speak duplicate completion banners and full replies.
+- **Game danger callouts:** the local game observer emits compact, confidence-scored events (for example: enemy approaching, health critical, ammunition low). A priority speech queue speaks urgent warnings without waiting for the user to type. Deduplicate repeated alerts, apply a cooldown, and allow immediate mute/stop.
+- **Live voice conversation:** microphone capture is opt-in and visibly indicated. Reuse DSH's existing speech/audio path where available for speech input and spoken responses. Use push-to-talk as the initial safe default; optional hands-free mode must have a clear mic indicator, mute control, and voice activity detection.
+- **Text and speech stay synchronized:** every spoken assistant reply remains visible in the conversation. Voice input is transcribed into the same conversation; responses appear as text and are read aloud according to the user's settings.
+- **Priority policy:** emergency gameplay warning > direct user voice response > ordinary assistant reply > low-priority status. A new urgent warning may interrupt low-priority narration, but not silently discard a user response.
+- **No hidden cloud usage:** local speech recognition/TTS and local game analysis are preferred when configured. Cloud transcription or model calls require explicit selection and are included in the existing token/usage budget. When the budget is exhausted, degrade to local mode or pause cloud work.
+- **Privacy:** never persist raw microphone audio by default. Store only user-approved transcripts or compact game events. Show microphone and capture status clearly.
+
+### Voice acceptance criteria
+
+1. A completed assistant message can be read aloud using the already selected DSH voice and volume.
+2. While a game is running, a high-confidence danger event produces a concise spoken warning even if the user is not typing.
+3. Repeated identical danger events are deduplicated and rate-limited.
+4. The user can speak to BigFish during gameplay and receive both a visible reply and spoken response.
+5. The user can mute the microphone, stop speech, disable automatic narration, or switch to push-to-talk immediately.
+6. Minimize (`–`) does not stop the voice queue or game observer; closing the app or explicitly stopping the session does.
+7. Local-only mode does not send microphone audio, game frames, or transcripts to a cloud model.
+
 ## Implementation status (2026-12-19)
 
 - Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; local-first `GameLearningStore` for compact game outcomes with atomic JSON persistence; hourly cloud-token budget gate; unit tests for lease, pairing, learning persistence, and budget decisions.
 - The learning store is wired into the DSH host and exposes a local plugin API: `GET /dsh-pet-7340/game-learning`, `GET /dsh-pet-7340/game-learning?gameId=<id>`, and `POST /dsh-pet-7340/game-learning/events` with a structured event (or an `event` object). It is ready to receive telemetry from a future desktop observer, but live game telemetry and a settings UI are not connected yet. It does not capture screenshots, infer aim from pixels, or train model weights.
-- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, telemetry-to-learning integration, and autonomous game learning.
+- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, telemetry-to-learning integration, autonomous game learning, game-event-to-priority-voice wiring, microphone streaming/STT integration, and voice-session UI.
 - Pairing broker is currently an in-process foundation, not a network service. Its QR payload must be consumed only by the authenticated DSH pairing endpoint; do not expose the secret in logs or analytics.
 
 ## Delivery milestones
@@ -70,7 +94,7 @@ Game-specific memories are stored separately from personal/shared conversational
 2. Authenticated desktop bridge and selected-window capture.
 3. Typed keyboard/mouse/gamepad controller with reliable release.
 4. DSH **Control computer** UI, QR rendering, and ChatGPT tool/action integration.
-5. Vision/state extraction and voice dialogue, with local-first analysis and explicit cloud-token budgets.
+5. Vision/state extraction and live voice companion: priority danger callouts, microphone conversation, synchronized text/TTS, and local-first processing. Reuse the DSH voice work in PR #1 rather than introducing a duplicate TTS engine.
 6. Connect verified game telemetry to game-specific memory, replay/evaluation, imitation learning, and optional reinforcement learning.
 
 ## Acceptance criteria
