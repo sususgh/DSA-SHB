@@ -23,6 +23,7 @@ import type { SleepStore } from '../sleep.ts';
 import type { PollStateStore } from '../state.ts';
 import type { VoiceTarget } from '../surface.ts';
 import type { TodoStore } from '../todo/store.ts';
+import type { GameLearningStore } from '../game-agent/game-learning.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
@@ -81,6 +82,8 @@ export interface PetRouteDeps {
   readonly pageVisibility: PageVisibilityStore;
   /** 待办清单（单个 JSON 文件，读改写串行）。 */
   readonly todos: TodoStore;
+  /** 本地游戏经验库；只保存结构化指标，不保存原始画面。 */
+  readonly gameLearning: GameLearningStore;
   /** 工作状态联动快照。 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入用的固定会话 id。 */
