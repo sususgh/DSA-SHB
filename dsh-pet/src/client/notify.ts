@@ -9,7 +9,8 @@
  * @module dsh-pet/src/client/notify
  */
 
-import { clip, frameToToast, NOTIFY_ICONS as ICON_NAMES, type NotifyFrame } from '../shared/notify.ts';
+import { clip, frameToToast, notificationSpeechText, NOTIFY_ICONS as ICON_NAMES, type NotifyFrame } from '../shared/notify.ts';
+import { speakMessageNotice } from '../shared/voice.ts';
 import { ROUTE_PATH } from '../shared/constants.ts';
 import { revealHost } from '../shared/focus.ts';
 
@@ -178,6 +179,19 @@ function toastFrame(frame: NotifyFrame): void {
   const sessionId = typeof frame.sessionId === 'string' ? frame.sessionId : undefined;
   const t = frameToToast(frame, sessionTitleFrom(sessionNavigator, sessionId));
   if (!t) return;
+
+  // 完成通知携带宿主缓存的最后一段 assistant/message 正文；朗读全文而不是横幅的 80 字摘要。
+  // 与工作状态播报共用「通知播报」开关，并遵守「前台不打扰」设置。
+  if (frame.type === 'session/event') {
+    const event = frame.event as
+      | { type?: string; data?: { reason?: { kind?: string }; text?: unknown } }
+      | undefined;
+    if (event?.type === 'turn/end' && event.data?.reason?.kind === 'completed') {
+      const speech = notificationSpeechText(event.data.text);
+      if (speech && shouldRemind(notifyWhenFocused, isPageActive())) speakMessageNotice(speech);
+    }
+  }
+
   toast(t.title, t.body, PIC(t.icon), sessionId);
 }
 
