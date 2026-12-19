@@ -348,18 +348,31 @@ Object.assign(PetSprite.prototype, {
   // 快捷键「按住 M 说话」的两端：按下时若没有弹窗就先开一个，再让它开录；松开只收尾、不关窗，
   // 识别结果落进输入框等用户确认（不自动发送）。
   async startHearChat() {
+    this.hearStartRequested = true;
     if (window.petBridge && window.petBridge.getBigFishStatus) {
-      const status = await window.petBridge.getBigFishStatus();
+      let status;
+      try {
+        status = await window.petBridge.getBigFishStatus();
+      } catch (error) {
+        this.hearStartRequested = false;
+        console.warn('[dsh-pet] 读取麦克风权限失败', error);
+        return;
+      }
+      // 按住 M 后立刻松开时，权限 IPC 可能尚未返回；松手必须取消尚未开始的录音。
+      if (!this.hearStartRequested) return;
       if (!status.capabilities.microphone) {
+        this.hearStartRequested = false;
         this.showWhisper('请先在「大肥鱼 2.0 控制台」开启麦克风权限');
         return;
       }
     }
+    if (!this.hearStartRequested) return;
     if (!this.chatMount) this.showChatFromMenu();
     if (this.chatMount) this.chatMount.startHear();
   },
 
   stopHearChat() {
+    this.hearStartRequested = false;
     if (this.chatMount) this.chatMount.stopHear();
   },
 
