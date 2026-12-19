@@ -42,13 +42,12 @@ interface MemoryGraph {
 const EMPTY: MemoryGraph = { version: 1, nodes: [], edges: [] };
 const MAX_NODES = 5000;
 const MAX_CONTENT = 1200;
-const TOKEN = /[\p{L}\p{N}]{2,}/gu;
 
 function tokens(value: string): Set<string> {
-  const chunks = value.toLocaleLowerCase().match(/[\\p{Script=Han}]+|[\\p{L}\\p{N}]+/gu) ?? [];
+  const chunks = value.toLocaleLowerCase().match(/[\p{Script=Han}]+|[\p{L}\p{N}]+/gu) ?? [];
   const result = new Set<string>();
   for (const chunk of chunks) {
-    if (/^\\p{Script=Han}+$/u.test(chunk)) {
+    if (/^\p{Script=Han}+$/u.test(chunk)) {
       const chars = Array.from(chunk);
       if (chars.length === 1) result.add(chars[0]!);
       for (let i = 0; i < chars.length - 1; i++) result.add(chars[i]! + chars[i + 1]!);
