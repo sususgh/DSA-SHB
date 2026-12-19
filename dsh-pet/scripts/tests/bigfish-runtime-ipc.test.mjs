@@ -17,7 +17,17 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
   };
   const petWindows = { state: { windows: new Map([['fish', win]]) } };
   const ipcMain = { handle(channel, handler) { handlers.set(channel, handler); } };
-  const lifecycle = registerBigFishRuntimeIpc({ ipcMain, BrowserWindow, petWindows });
+  const desktopCapturer = {
+    async getSources() {
+      return [
+        { id: 'screen:1:0', name: 'Primary display', thumbnail: 'ignored' },
+        { id: 'screen:2:0', name: 'Secondary display', thumbnail: 'ignored' },
+      ];
+    },
+  };
+  const lifecycle = registerBigFishRuntimeIpc({
+    ipcMain, BrowserWindow, petWindows, desktopCapturer, platform: 'win32',
+  });
 
   const status = await handlers.get('pet:bigfish-status')({ sender });
   assert.equal(status.capabilities.microphone, false);
@@ -28,6 +38,17 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
   );
   assert.equal(changed.capabilities.microphone, true);
   assert.equal(messages.at(-1).channel, 'pet:bigfish-status');
+
+  await assert.rejects(
+    handlers.get('pet:bigfish-audio-sources')({ sender }),
+    /bigfish-system-audio-permission-required/,
+  );
+  await handlers.get('pet:bigfish-capability')({ sender }, { name: 'systemAudio', enabled: true });
+  const audioSources = await handlers.get('pet:bigfish-audio-sources')({ sender });
+  assert.deepEqual(audioSources, [
+    { id: 'screen:1:0', name: 'Primary display' },
+    { id: 'screen:2:0', name: 'Secondary display' },
+  ]);
 
   assert.throws(
     () => handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
