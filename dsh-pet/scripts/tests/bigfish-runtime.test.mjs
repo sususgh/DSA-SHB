@@ -1,8 +1,6 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createBigFishRuntime, CAPABILITIES } = require('../../runtime/electron-helper/main/bigfish-runtime.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createBigFishRuntime, CAPABILITIES } from '../../runtime/electron-helper/main/bigfish-runtime.js';
 
 test('all BigFish capabilities default to disabled for every new session', () => {
   const runtime = createBigFishRuntime({ now: () => 1000 });
