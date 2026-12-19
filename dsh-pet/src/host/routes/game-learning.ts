@@ -1,0 +1,50 @@
+/**
+ * 游戏经验路由：桌面观察桥接可写入精简行为事件，设置页可读取每款游戏的汇总。
+ * 不接收截图或任意文件；只接受经过校验的结构化指标。
+ */
+import { failResult, invalidJson, methodNotAllowed, okResult, payloadTooLarge } from './result.ts';
+import type { RouteResult } from '../http.ts';
+import type { PetRouteDeps, RouteInput } from './types.ts';
+
+const BODY_MAX_BYTES = 16 * 1024;
+function parseObject(body: string | undefined): Record<string, unknown> | null {
+  if (body === undefined) return null;
+  try {
+    const value: unknown = JSON.parse(body);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 游戏经验 API：GET /game-learning[?gameId=...]、POST /game-learning/events。 */
+export async function handleGameLearningRoutes(
+  deps: PetRouteDeps,
+  input: RouteInput,
+): Promise<RouteResult | undefined> {
+  const { rest, method, body, url } = input;
+  if (rest !== 'game-learning' && rest !== 'game-learning/events') return undefined;
+  try {
+    await deps.gameLearning.load();
+    if (rest === 'game-learning') {
+      if (method !== 'GET') return methodNotAllowed();
+      const gameId = url.searchParams.get('gameId');
+      const stats = gameId ? deps.gameLearning.get(gameId) : deps.gameLearning.list();
+      return okResult({ ok: true, stats });
+    }
+    if (method !== 'POST') return methodNotAllowed();
+    if (Buffer.byteLength(body ?? '', 'utf8') > BODY_MAX_BYTES) return payloadTooLarge();
+    const raw = parseObject(body);
+    if (!raw) return invalidJson();
+    const event = raw.event && typeof raw.event === 'object' && !Array.isArray(raw.event)
+      ? raw.event as Parameters<typeof deps.gameLearning.record>[0]
+      : raw as unknown as Parameters<typeof deps.gameLearning.record>[0];
+    const stats = await deps.gameLearning.record(event);
+    return okResult({ ok: true, stats });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.startsWith('invalid-')) return failResult('bad-request', '游戏经验事件字段不合法');
+    deps.log.warn(`[dsh-pet] 游戏经验读写失败：${message}`);
+    return failResult('internal-error', 'dsh-pet: 游戏经验读写失败');
+  }
+}
