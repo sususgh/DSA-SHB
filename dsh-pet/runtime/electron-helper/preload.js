@@ -87,6 +87,9 @@ contextBridge.exposeInMainWorld('petBridge', {
     return () => ipcRenderer.removeListener('pet:game-observer-state', listener);
   },
   // BigFish 2.0：会话级能力开关。所有敏感能力默认关闭，重启 helper 后自动撤销。
+  listBigFishAudioSources() {
+    return ipcRenderer.invoke('pet:bigfish-audio-sources');
+  },
   getBigFishStatus() {
     return ipcRenderer.invoke('pet:bigfish-status');
   },

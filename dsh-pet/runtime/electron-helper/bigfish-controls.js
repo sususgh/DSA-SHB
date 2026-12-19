@@ -9,7 +9,7 @@
   const CAPABILITIES = [
     { name: 'screenObservation', label: '视觉观察', detail: '手动截屏、选择游戏窗口并查看实时预览。画面只在内存中短暂传递。', active: true },
     { name: 'microphone', label: '麦克风 / 听觉输入', detail: '允许使用现有按住说话与语音识别功能。', active: true },
-    { name: 'systemAudio', label: '系统声音识别', detail: '系统音频采集适配器尚未接入，当前不采集系统声音。', active: false },
+    { name: 'systemAudio', label: '系统声音识别', detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。', active: true },
     { name: 'backgroundLearning', label: '后台学习', detail: '学习任务适配器尚未接入，当前不会后台采集或训练。', active: false },
     { name: 'inputControl', label: '键鼠行动', detail: '受控键鼠执行器尚未接入，当前不会模拟键鼠操作。', active: false },
   ];
@@ -25,6 +25,55 @@
     const node = make('button', className || '', text);
     node.type = 'button';
     return node;
+  }
+
+  function resampleMono(input, sourceRate, targetRate) {
+    if (sourceRate === targetRate) return input;
+    const ratio = sourceRate / targetRate;
+    const length = Math.floor(input.length / ratio);
+    const output = new Float32Array(length);
+    for (let i = 0; i < length; i += 1) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+      let total = 0;
+      for (let j = start; j < end; j += 1) total += input[j];
+      output[i] = end > start ? total / (end - start) : input[start] || 0;
+    }
+    return output;
+  }
+
+  function encodePcmWav(samples, sampleRate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeText = (offset, value) => {
+      for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i));
+    };
+    writeText(0, 'RIFF');
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeText(8, 'WAVE');
+    writeText(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeText(36, 'data');
+    view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i += 1) {
+      const sample = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    return new Uint8Array(buffer);
+  }
+
+  function toBase64(bytes) {
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, Math.min(bytes.length, offset + 0x8000)));
+    }
+    return btoa(binary);
   }
 
   function installStyles() {
@@ -144,6 +193,26 @@
       panel.appendChild(micActions);
       panel.appendChild(make('p', 'bf-muted', '语音识别结果进入现有对话框，由你确认后再发送。'));
 
+      panel.appendChild(make('div', 'bf-section', '系统听觉 · 5 秒音频识别'));
+      panel.appendChild(make('p', 'bf-muted', '仅支持 Windows。选择显示器音频源后，手动采集 5 秒并调用已配置的语音识别服务；不会持续监听。'));
+      const audioActions = make('div', 'bf-actions');
+      const refreshAudioSources = button('刷新音频源');
+      const captureAudio = button('识别 5 秒系统声音', 'bf-primary');
+      audioActions.append(refreshAudioSources, captureAudio);
+      panel.appendChild(audioActions);
+      const audioSourceSelect = make('select');
+      audioSourceSelect.setAttribute('aria-label', '选择系统音频来源');
+      audioSourceSelect.appendChild(new Option('先刷新并选择显示器', ''));
+      panel.appendChild(audioSourceSelect);
+      const audioTranscript = make('textarea');
+      audioTranscript.readOnly = true;
+      audioTranscript.placeholder = '系统声音识别文字会显示在这里。';
+      panel.appendChild(audioTranscript);
+      const copyAudioTranscript = button('复制识别文字');
+      panel.appendChild(copyAudioTranscript);
+      const audioState = make('div', 'bf-muted', '系统声音尚未采集。');
+      panel.appendChild(audioState);
+
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
       const memoryTopic = make('input');
       memoryTopic.placeholder = '主题 / 游戏 ID（例如 game-demo）';
@@ -176,7 +245,11 @@
 
       this.bigFishPanel = panel;
       this.bigFishPanelOpen = true;
-      this.bigFishPanelElements = { statusLine, capabilityButtons, captureButton, refreshWindows, gameSelect, startGame, stopGame, analyzeGame, preview, gameState, startMic, stopMic };
+      this.bigFishPanelElements = {
+        statusLine, capabilityButtons, captureButton, refreshWindows, gameSelect, startGame, stopGame,
+        analyzeGame, preview, gameState, startMic, stopMic, refreshAudioSources, captureAudio,
+        audioSourceSelect, audioTranscript, copyAudioTranscript, audioState,
+      };
       this.syncInputBusy();
       this.setInteractive(true);
 
@@ -199,6 +272,12 @@
         analyzeGame.disabled = state.capabilities.screenObservation !== true || !this.bigFishLastFrame;
         startMic.disabled = state.capabilities.microphone !== true;
         stopMic.disabled = state.capabilities.microphone !== true;
+        refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
+        captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
+          this.stopBigFishAudioCapture();
+          audioState.textContent = '系统声音权限已撤销，采集已停止。';
+        }
       };
 
       this.bigFishUpdateStatus = updateStatus;
@@ -386,6 +465,7 @@
       stopAll.addEventListener('click', async () => {
         try {
           try { await window.petBridge.stopGameObserver(); } catch (_) {}
+          this.stopBigFishAudioCapture();
           const state = await window.petBridge.stopBigFishCapabilities();
           updateStatus(state);
           gameState.textContent = '已停止所有观察与授权能力。';
@@ -401,8 +481,79 @@
       });
     },
 
+    async captureBigFishSystemAudio(sourceId) {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw new Error('当前 Electron 环境不支持桌面音频采集');
+      }
+      const capture = { stream: null, context: null, source: null, processor: null, gain: null, abort: new AbortController() };
+      this.bigFishAudioCapture = capture;
+      try {
+        const mandatory = { chromeMediaSource: 'desktop', chromeMediaSourceId: sourceId };
+        capture.stream = await navigator.mediaDevices.getUserMedia({
+          audio: { mandatory },
+          video: { mandatory: { ...mandatory, maxWidth: 2, maxHeight: 2, maxFrameRate: 1 } },
+        });
+        if (!capture.stream.getAudioTracks().length) throw new Error('所选来源没有可用系统音频轨道');
+        const audioStream = new MediaStream(capture.stream.getAudioTracks());
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextCtor) throw new Error('当前环境不支持 Web Audio');
+        capture.context = new AudioContextCtor({ sampleRate: 16000 });
+        capture.source = capture.context.createMediaStreamSource(audioStream);
+        capture.processor = capture.context.createScriptProcessor(4096, 1, 1);
+        capture.gain = capture.context.createGain();
+        capture.gain.gain.value = 0;
+        const chunks = [];
+        capture.processor.onaudioprocess = (event) => {
+          chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+        };
+        capture.source.connect(capture.processor);
+        capture.processor.connect(capture.gain);
+        capture.gain.connect(capture.context.destination);
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, 5000);
+          capture.abort.signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new Error('系统声音采集已停止'));
+          }, { once: true });
+        });
+        const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+        if (!total) throw new Error('没有采集到音频样本');
+        const combined = new Float32Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          combined.set(chunk, offset);
+          offset += chunk.length;
+        }
+        const pcm = resampleMono(combined, capture.context.sampleRate, 16000);
+        const wav = encodePcmWav(pcm, 16000);
+        const response = await fetch(BASE + '/voice/hear', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ audio: toBase64(wav) }),
+        });
+        const payload = await response.json();
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.reason || '语音识别服务失败');
+        return typeof payload.text === 'string' ? payload.text : '';
+      } finally {
+        this.stopBigFishAudioCapture();
+      }
+    },
+
+    stopBigFishAudioCapture() {
+      const capture = this.bigFishAudioCapture;
+      if (!capture) return;
+      this.bigFishAudioCapture = null;
+      capture.abort.abort();
+      try { capture.processor?.disconnect(); } catch (_) {}
+      try { capture.source?.disconnect(); } catch (_) {}
+      try { capture.gain?.disconnect(); } catch (_) {}
+      for (const track of capture.stream?.getTracks?.() || []) track.stop();
+      if (capture.context && capture.context.state !== 'closed') void capture.context.close().catch(() => {});
+    },
+
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
+      this.stopBigFishAudioCapture();
       this.bigFishPanel.remove();
       this.bigFishPanel = null;
       this.bigFishPanelOpen = false;
@@ -413,6 +564,7 @@
       this.bigFishFrameUnsubscribe = null;
       this.bigFishObserverUnsubscribe = null;
       this.bigFishPanelElements = null;
+      this.bigFishMemoryElements = null;
       this.syncInputBusy();
       if (!this.inputBusy()) this.setInteractive(false);
     },
