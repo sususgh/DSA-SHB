@@ -310,6 +310,7 @@ app.whenReady().then(() => {
     ipcMain,
     BrowserWindow,
     petWindows,
+    desktopCapturer: electronApi.desktopCapturer,
     onCapabilityDisabled(name) {
       if (name === 'screenObservation') gameObserverIpc?.stop();
     },
