@@ -51,6 +51,7 @@ const { createTray } = require('./main/tray.js');
 const { createWindows } = require('./main/windows.js');
 const { registerIpc } = require('./main/ipc.js');
 const { registerGameObserverIpc } = require('./main/game-observer-ipc.js');
+const { registerWindowsInputIpc } = require('./main/windows-input-ipc.js');
 const { registerBigFishRuntimeIpc } = require('./main/bigfish-runtime-ipc.js');
 const { createDisplaySync } = require('./main/displays.js');
 const { dshHomeDir, resolveUserDataDir } = require('./main/user-data.js');
@@ -306,6 +307,7 @@ app.whenReady().then(() => {
 
   registerIpc({ ipcMain, petWindows, shell, openTarget: OPEN_TARGET, petRoute: PET_ROUTE });
   let gameObserverIpc;
+  let windowsInputIpc;
   const bigFishRuntimeIpc = registerBigFishRuntimeIpc({
     ipcMain,
     BrowserWindow,
@@ -313,6 +315,7 @@ app.whenReady().then(() => {
     desktopCapturer: electronApi.desktopCapturer,
     onCapabilityDisabled(name) {
       if (name === 'screenObservation') gameObserverIpc?.stop();
+      if (name === 'inputControl') windowsInputIpc?.stop();
     },
   });
   gameObserverIpc = registerGameObserverIpc({
@@ -322,8 +325,16 @@ app.whenReady().then(() => {
     petWindows,
     isCapabilityEnabled: (name) => bigFishRuntimeIpc.isEnabled(name),
   });
+  windowsInputIpc = registerWindowsInputIpc({
+    ipcMain,
+    BrowserWindow,
+    desktopCapturer: electronApi.desktopCapturer,
+    petWindows,
+    isCapabilityEnabled: (name) => bigFishRuntimeIpc.isEnabled(name),
+  });
   app.once('before-quit', () => {
     gameObserverIpc.stop();
+    windowsInputIpc.stop();
     bigFishRuntimeIpc.stop();
   });
   createDisplaySync({ screen, petWindows, dpi });
