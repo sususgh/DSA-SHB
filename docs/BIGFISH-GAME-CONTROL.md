@@ -101,6 +101,19 @@ Added `src/host/comment-scanner/universal-visible-scanner.ts` and tests.
 
 **Not yet wired into the DSH UI/content-script lifecycle:** this is the reusable collector core and adapter registry, not a finished all-sites browser extension. Platform selectors are best-effort and may change; unsupported client apps need accessibility/UI automation adapters or official/export interfaces. Cross-origin embedded frames, virtualized lists and dynamically rendered app surfaces need dedicated adapters and permission tests.
 
+## BigFish Neural Perception Engine — verified memory core
+
+Added `src/host/game-agent/neural-memory.ts` and `neural-memory.test.ts`.
+
+- Introduces multimodal episodic evidence records for vision, audio, text and action.
+- Model observations enter as `candidate`; they are not returned by normal retrieval.
+- Promotion to `verified` requires every evidence item to meet the configured confidence threshold and an explicit verification note.
+- Rejected candidates remain distinguishable from verified experience.
+- Evidence carries source ID, timestamp, model provenance and confidence; summaries and evidence counts are bounded.
+- The in-memory index has a configurable maximum size and evicts oldest entries when full.
+
+**Implementation boundary:** this is a tested memory policy/index foundation, not a trained neural network and not yet persisted or wired to the Windows observer, audio pipeline, game-learning store, or comment scanner. Confidence is a model-reported signal, not proof; human/independent verification remains required. Next work is persistence, retrieval integration and real model adapters.
+
 ## Vision and hearing perception foundation
 
 Typed multimodal contracts are now in `src/host/game-agent/perception.ts`, with tests in `perception.test.ts`.
