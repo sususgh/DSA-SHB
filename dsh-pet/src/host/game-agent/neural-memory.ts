@@ -47,12 +47,20 @@ export class NeuralMemoryIndex {
   addCandidate(input: {
     id: string; sessionId: string; topicId: string; evidence: readonly MemoryEvidence[]; now?: number;
   }): EpisodicMemory {
-    if (!input.id.trim() || !input.sessionId.trim() || !input.topicId.trim()) throw new Error('invalid-memory-identity');
-    if (!input.evidence.length || input.evidence.length > 16) throw new Error('invalid-memory-evidence-count');
+    if (!input || typeof input.id !== 'string' || typeof input.sessionId !== 'string' ||
+        typeof input.topicId !== 'string' || !input.id.trim() || !input.sessionId.trim() ||
+        !input.topicId.trim() || input.id.length > 128 || input.sessionId.length > 128 ||
+        input.topicId.length > 128) throw new Error('invalid-memory-identity');
+    if (!Array.isArray(input.evidence) || !input.evidence.length || input.evidence.length > 16) {
+      throw new Error('invalid-memory-evidence-count');
+    }
     if (this.#items.has(input.id)) return this.#items.get(input.id)!;
     const evidence = input.evidence.map((item) => {
       if (!['vision', 'audio', 'text', 'action'].includes(item.modality)) throw new Error('invalid-memory-modality');
-      if (!item.sourceId.trim() || !item.modelId.trim()) throw new Error('invalid-memory-provenance');
+      if (typeof item.sourceId !== 'string' || typeof item.modelId !== 'string' ||
+          typeof item.summary !== 'string' || !item.sourceId.trim() || !item.modelId.trim()) {
+        throw new Error('invalid-memory-provenance');
+      }
       if (!Number.isFinite(item.observedAt) || item.observedAt < 0 ||
           !Number.isFinite(item.confidence) || item.confidence < 0 || item.confidence > 1) {
         throw new Error('invalid-memory-evidence');
@@ -104,6 +112,9 @@ export class NeuralMemoryIndex {
   }
 
   get(id: string): EpisodicMemory | undefined { return this.#items.get(id); }
+  list(): EpisodicMemory[] {
+    return [...this.#items.values()].sort((a, b) => b.createdAt - a.createdAt);
+  }
   get size(): number { return this.#items.size; }
 
   #require(id: string): EpisodicMemory {
