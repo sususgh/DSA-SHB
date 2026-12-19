@@ -38,7 +38,7 @@ export const DEFAULT_MEMORY_POLICY: MemoryPolicy = Object.freeze({
 
 export class NeuralMemoryIndex {
   declare private items: Map<string, EpisodicMemory>;
-  readonly policy: MemoryPolicy;
+  declare readonly policy: MemoryPolicy;
 
   constructor(policy: MemoryPolicy = DEFAULT_MEMORY_POLICY) {
     this.policy = policy;
