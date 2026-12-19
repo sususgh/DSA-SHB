@@ -1,9 +1,7 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
-const { registerGameObserverIpc } = require('../../runtime/electron-helper/main/game-observer-ipc.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { registerGameObserverIpc } from '../../runtime/electron-helper/main/game-observer-ipc.js';
 
 function fixture() {
   const handlers = new Map();
@@ -34,10 +32,26 @@ function fixture() {
   };
   const petWindows = { state: { windows: new Map([['main', win]]) } };
   const lifecycle = registerGameObserverIpc({
-    ipcMain, BrowserWindow, desktopCapturer, petWindows, platform: 'win32',
+    ipcMain, BrowserWindow, desktopCapturer, petWindows, platform: 'win32', isCapabilityEnabled: () => true,
   });
   return { handlers, sender, sent, lifecycle };
 }
+
+test('game observer IPC refuses capture until screen permission is granted', async () => {
+  const f = fixture();
+  // The fixture grants permission for the normal-path tests; this separate handler proves the guard itself.
+  const handlers = new Map();
+  const sender = f.sender;
+  const win = { webContents: { id: sender.id, send() {} }, isDestroyed: () => false };
+  const BrowserWindow = { fromWebContents: (candidate) => (candidate === sender ? win : null), getAllWindows: () => [win] };
+  const ipcMain = { handle(channel, fn) { handlers.set(channel, fn); } };
+  const desktopCapturer = { async getSources() { return []; } };
+  const petWindows = { state: { windows: new Map([['main', win]]) } };
+  const lifecycle = registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petWindows, platform: 'win32' });
+  await assert.rejects(handlers.get('pet:game-list-windows')({ sender }), /game-observer-screen-permission-required/);
+  lifecycle.stop();
+  f.lifecycle.stop();
+});
 
 test('game observer IPC lists only sanitized window metadata', async () => {
   const f = fixture();
@@ -67,7 +81,9 @@ test('game observer IPC starts and stops only for the owning helper window', asy
   );
   assert.equal(status.state, 'running');
   await assert.rejects(
-    f.handlers.get('pet:game-observer-stop')({ sender: Object.assign(new EventEmitter(), { id: 99 }) }),
+    Promise.resolve().then(() =>
+      f.handlers.get('pet:game-observer-stop')({ sender: Object.assign(new EventEmitter(), { id: 99 }) }),
+    ),
     /game-observer-untrusted-sender/,
   );
   const stopped = f.handlers.get('pet:game-observer-stop')({ sender: f.sender });

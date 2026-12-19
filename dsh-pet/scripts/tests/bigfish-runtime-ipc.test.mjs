@@ -1,9 +1,7 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
-const { registerBigFishRuntimeIpc } = require('../../runtime/electron-helper/main/bigfish-runtime-ipc.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { registerBigFishRuntimeIpc } from '../../runtime/electron-helper/main/bigfish-runtime-ipc.js';
 
 test('BigFish capability IPC is limited to helper-owned pet windows', async () => {
   const handlers = new Map();
@@ -31,8 +29,8 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
   assert.equal(changed.capabilities.microphone, true);
   assert.equal(messages.at(-1).channel, 'pet:bigfish-status');
 
-  await assert.rejects(
-    handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
+  assert.throws(
+    () => handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
     /bigfish-untrusted-sender/,
   );
 

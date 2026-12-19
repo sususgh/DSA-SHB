@@ -1,0 +1,290 @@
+/**
+ * BigFish 2.0 desktop control console.
+ * All capture is explicit and session-scoped. Unconnected capabilities are shown as reserved,
+ * not falsely presented as working features.
+ */
+'use strict';
+
+(function installBigFishControls() {
+  const CAPABILITIES = [
+    { name: 'screenObservation', label: '视觉观察', detail: '手动截屏、选择游戏窗口并查看实时预览。画面只在内存中短暂传递。', active: true },
+    { name: 'microphone', label: '麦克风 / 听觉输入', detail: '允许使用现有按住说话与语音识别功能。', active: true },
+    { name: 'systemAudio', label: '系统声音识别', detail: '系统音频采集适配器尚未接入，当前不采集系统声音。', active: false },
+    { name: 'backgroundLearning', label: '后台学习', detail: '学习任务适配器尚未接入，当前不会后台采集或训练。', active: false },
+    { name: 'inputControl', label: '键鼠行动', detail: '受控键鼠执行器尚未接入，当前不会模拟键鼠操作。', active: false },
+  ];
+
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function button(text, className) {
+    const node = make('button', className || '', text);
+    node.type = 'button';
+    return node;
+  }
+
+  function installStyles() {
+    if (document.getElementById('bigfish-control-styles')) return;
+    const style = make('style');
+    style.id = 'bigfish-control-styles';
+    style.textContent = [
+      '.dsh-pet-bigfish-panel{position:fixed;left:12px;top:12px;width:min(350px,calc(100vw - 24px));max-height:min(82vh,680px);overflow:auto;z-index:10000;pointer-events:auto;user-select:text;background:rgba(255,255,255,.97);color:#20242a;border:1px solid rgba(30,40,55,.16);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.24);padding:14px;font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}',
+      '.dsh-pet-bigfish-panel *{box-sizing:border-box}',
+      '.dsh-pet-bigfish-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}',
+      '.dsh-pet-bigfish-panel h3{margin:0;font-size:16px;font-weight:700}',
+      '.dsh-pet-bigfish-panel p{margin:4px 0;color:#606975}',
+      '.dsh-pet-bigfish-panel .bf-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #e8ebef}',
+      '.dsh-pet-bigfish-panel .bf-row strong{display:block;font-size:13px}',
+      '.dsh-pet-bigfish-panel .bf-row small{display:block;color:#697380;max-width:235px}',
+      '.dsh-pet-bigfish-panel button{border:1px solid #cbd3dd;border-radius:9px;padding:6px 10px;background:#fff;color:#20242a;cursor:pointer;font:inherit;white-space:nowrap}',
+      '.dsh-pet-bigfish-panel button:disabled{opacity:.45;cursor:not-allowed}',
+      '.dsh-pet-bigfish-panel button[aria-pressed="true"]{background:#e8f4ec;border-color:#78b88a;color:#176534}',
+      '.dsh-pet-bigfish-panel .bf-primary{background:#245e9b;color:#fff;border-color:#245e9b}',
+      '.dsh-pet-bigfish-panel .bf-danger{color:#a52a2a;border-color:#dfaaaa}',
+      '.dsh-pet-bigfish-panel select{width:100%;margin:6px 0;padding:7px;border:1px solid #cbd3dd;border-radius:8px;background:#fff;color:#20242a}',
+      '.dsh-pet-bigfish-panel .bf-actions{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}',
+      '.dsh-pet-bigfish-panel .bf-status{padding:7px 9px;border-radius:8px;background:#f1f4f7;color:#4b5663;margin:8px 0}',
+      '.dsh-pet-bigfish-panel .bf-preview{display:block;width:100%;max-height:150px;object-fit:contain;background:#15191f;border-radius:8px;margin:8px 0}',
+      '.dsh-pet-bigfish-panel .bf-section{margin-top:12px;font-weight:700}',
+      '.dsh-pet-bigfish-panel .bf-muted{font-size:11px;color:#77818d}'
+    ].join('');
+    document.head.appendChild(style);
+  }
+
+  Object.assign(PetSprite.prototype, {
+    toggleBigFishPanel() {
+      if (this.bigFishPanelOpen) {
+        this.closeBigFishPanel();
+        return;
+      }
+      if (!window.petBridge || !window.petBridge.getBigFishStatus) {
+        this.showWhisper('当前桌面运行环境不支持大肥鱼控制台');
+        return;
+      }
+      installStyles();
+      const panel = make('section', 'dsh-pet-bigfish-panel');
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-label', '大肥鱼 2.0 控制台');
+      const header = make('header');
+      header.appendChild(make('h3', '', '🐟 大肥鱼 2.0'));
+      const close = button('关闭');
+      header.appendChild(close);
+      panel.appendChild(header);
+      panel.appendChild(make('p', '', '权限默认关闭。只有你主动开启的能力才允许工作。'));
+      const statusLine = make('div', 'bf-status', '正在读取能力状态…');
+      panel.appendChild(statusLine);
+
+      const capabilityButtons = new Map();
+      for (const item of CAPABILITIES) {
+        const row = make('div', 'bf-row');
+        const copy = make('div');
+        copy.appendChild(make('strong', '', item.label));
+        copy.appendChild(make('small', '', item.detail));
+        const control = button(item.active ? '开启' : '未接入');
+        control.disabled = !item.active;
+        control.setAttribute('aria-pressed', 'false');
+        if (item.active) {
+          control.addEventListener('click', async () => {
+            try {
+              if (item.name === 'screenObservation' && control.getAttribute('aria-pressed') === 'true') {
+                try { await window.petBridge.stopGameObserver(); } catch (_) {}
+              }
+              const current = await window.petBridge.getBigFishStatus();
+              const enabled = current.capabilities[item.name] !== true;
+              const next = await window.petBridge.setBigFishCapability(item.name, enabled);
+              updateStatus(next);
+            } catch (error) {
+              statusLine.textContent = '权限更新失败：' + String(error && error.message || error);
+            }
+          });
+        }
+        row.appendChild(copy);
+        row.appendChild(control);
+        panel.appendChild(row);
+        capabilityButtons.set(item.name, control);
+      }
+
+      panel.appendChild(make('div', 'bf-section', '视觉神经 · 画面理解'));
+      const screenActions = make('div', 'bf-actions');
+      const captureButton = button('分析当前屏幕', 'bf-primary');
+      const refreshWindows = button('刷新游戏窗口');
+      screenActions.append(captureButton, refreshWindows);
+      panel.appendChild(screenActions);
+      const gameSelect = make('select');
+      gameSelect.setAttribute('aria-label', '选择要观察的游戏窗口');
+      gameSelect.appendChild(new Option('先刷新并选择游戏窗口', ''));
+      panel.appendChild(gameSelect);
+      const gameActions = make('div', 'bf-actions');
+      const startGame = button('开始观察');
+      const stopGame = button('停止观察');
+      const analyzeGame = button('让 AI 分析游戏画面', 'bf-primary');
+      gameActions.append(startGame, stopGame, analyzeGame);
+      panel.appendChild(gameActions);
+      const preview = make('img', 'bf-preview');
+      preview.alt = '最近一帧游戏画面预览';
+      preview.hidden = true;
+      panel.appendChild(preview);
+      const gameState = make('div', 'bf-muted', '游戏观察尚未启动。');
+      panel.appendChild(gameState);
+
+      panel.appendChild(make('div', 'bf-section', '听觉神经 · 语音交互'));
+      const micActions = make('div', 'bf-actions');
+      const startMic = button('开始语音输入');
+      const stopMic = button('结束语音输入');
+      micActions.append(startMic, stopMic);
+      panel.appendChild(micActions);
+      panel.appendChild(make('p', 'bf-muted', '语音识别结果进入现有对话框，由你确认后再发送。'));
+
+      panel.appendChild(make('div', 'bf-section', '其他神经模块'));
+      panel.appendChild(make('p', 'bf-muted', '系统音频、后台学习、键鼠行动仍标记为未接入；不会假装执行。'));
+
+      const stopAll = button('关闭全部已授权能力', 'bf-danger');
+      panel.appendChild(stopAll);
+      const footer = make('p', 'bf-muted', '本次授权只在当前桌面会话有效；关闭 helper 后自动撤销。');
+      panel.appendChild(footer);
+      document.body.appendChild(panel);
+
+      this.bigFishPanel = panel;
+      this.bigFishPanelOpen = true;
+      this.bigFishPanelElements = { statusLine, capabilityButtons, captureButton, refreshWindows, gameSelect, startGame, stopGame, analyzeGame, preview, gameState, startMic, stopMic };
+      this.syncInputBusy();
+      this.setInteractive(true);
+
+      const updateStatus = (state) => {
+        if (!state || !state.capabilities) return;
+        const enabled = Object.values(state.capabilities).filter(Boolean).length;
+        statusLine.textContent = state.state === 'stopped'
+          ? '本次会话已停止。请重启桌面宠物以重新授权。'
+          : '会话运行中 · 已授权 ' + enabled + ' 项能力（仅显示真实接线状态）';
+        for (const item of CAPABILITIES) {
+          const control = capabilityButtons.get(item.name);
+          if (!control) continue;
+          const on = state.capabilities[item.name] === true;
+          control.textContent = item.active ? (on ? '已开启' : '开启') : '未接入';
+          control.setAttribute('aria-pressed', String(on));
+        }
+        captureButton.disabled = state.capabilities.screenObservation !== true;
+        refreshWindows.disabled = state.capabilities.screenObservation !== true;
+        startGame.disabled = state.capabilities.screenObservation !== true;
+        analyzeGame.disabled = state.capabilities.screenObservation !== true || !this.bigFishLastFrame;
+        startMic.disabled = state.capabilities.microphone !== true;
+        stopMic.disabled = state.capabilities.microphone !== true;
+      };
+
+      this.bigFishUpdateStatus = updateStatus;
+      this.bigFishStatusUnsubscribe = window.petBridge.onBigFishStatus(updateStatus);
+      this.bigFishFrameUnsubscribe = window.petBridge.onGameFrame((frame) => {
+        this.bigFishLastFrame = frame;
+        preview.src = frame.dataUrl;
+        preview.hidden = false;
+        analyzeGame.disabled = false;
+        gameState.textContent = '已收到画面 · ' + frame.width + '×' + frame.height + ' · ' + new Date(frame.capturedAt).toLocaleTimeString();
+      });
+      this.bigFishObserverUnsubscribe = window.petBridge.onGameObserverState((state) => {
+        gameState.textContent = '游戏观察：' + state.state + (state.reason ? ' · ' + state.reason : '');
+      });
+
+      close.addEventListener('click', () => this.closeBigFishPanel());
+      captureButton.addEventListener('click', async () => {
+        try {
+          const encoded = await this.captureEncoded();
+          this.closeBigFishPanel();
+          this.showChatFromMenu(undefined, encoded);
+        } catch (error) {
+          statusLine.textContent = '截屏失败：' + String(error && error.message || error);
+        }
+      });
+      refreshWindows.addEventListener('click', async () => {
+        try {
+          const windows = await window.petBridge.listGameWindows();
+          gameSelect.replaceChildren(new Option('选择游戏窗口…', ''));
+          for (const item of windows) {
+            if (!item.thumbnailAvailable) continue;
+            gameSelect.appendChild(new Option(item.name || item.id, item.id));
+          }
+          gameState.textContent = windows.length ? '找到 ' + windows.length + ' 个窗口。请选择一个游戏。' : '没有找到可观察窗口。';
+        } catch (error) {
+          gameState.textContent = '无法读取窗口列表：' + String(error && error.message || error);
+        }
+      });
+      startGame.addEventListener('click', async () => {
+        if (!gameSelect.value) {
+          gameState.textContent = '请先选择一个游戏窗口。';
+          return;
+        }
+        try {
+          const state = await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 500 });
+          gameState.textContent = '游戏观察：' + state.state + ' · ' + (gameSelect.selectedOptions[0]?.textContent || '');
+        } catch (error) {
+          gameState.textContent = '启动失败：' + String(error && error.message || error);
+        }
+      });
+      stopGame.addEventListener('click', async () => {
+        try {
+          const state = await window.petBridge.stopGameObserver();
+          gameState.textContent = '游戏观察：' + state.state;
+        } catch (error) {
+          gameState.textContent = '停止失败：' + String(error && error.message || error);
+        }
+      });
+      analyzeGame.addEventListener('click', () => {
+        const frame = this.bigFishLastFrame;
+        if (!frame || typeof frame.dataUrl !== 'string') return;
+        const match = /^data:([^;]+);base64,(.+)$/.exec(frame.dataUrl);
+        if (!match) {
+          gameState.textContent = '画面编码格式无法识别。';
+          return;
+        }
+        const encoded = {
+          base64: match[2],
+          mediaType: match[1],
+          bytes: Math.floor(match[2].length * 3 / 4),
+          width: frame.width,
+          height: frame.height,
+          resized: true,
+          previewUrl: frame.dataUrl,
+        };
+        this.closeBigFishPanel();
+        this.showChatFromMenu(undefined, encoded);
+      });
+      startMic.addEventListener('click', () => void this.startHearChat());
+      stopMic.addEventListener('click', () => this.stopHearChat());
+      stopAll.addEventListener('click', async () => {
+        try {
+          try { await window.petBridge.stopGameObserver(); } catch (_) {}
+          const state = await window.petBridge.stopBigFishCapabilities();
+          updateStatus(state);
+          gameState.textContent = '已停止所有观察与授权能力。';
+          startMic.disabled = true;
+          stopMic.disabled = true;
+        } catch (error) {
+          statusLine.textContent = '停止失败：' + String(error && error.message || error);
+        }
+      });
+
+      void window.petBridge.getBigFishStatus().then(updateStatus).catch((error) => {
+        statusLine.textContent = '读取能力状态失败：' + String(error && error.message || error);
+      });
+    },
+
+    closeBigFishPanel() {
+      if (!this.bigFishPanel) return;
+      this.bigFishPanel.remove();
+      this.bigFishPanel = null;
+      this.bigFishPanelOpen = false;
+      this.bigFishStatusUnsubscribe?.();
+      this.bigFishFrameUnsubscribe?.();
+      this.bigFishObserverUnsubscribe?.();
+      this.bigFishStatusUnsubscribe = null;
+      this.bigFishFrameUnsubscribe = null;
+      this.bigFishObserverUnsubscribe = null;
+      this.bigFishPanelElements = null;
+      this.syncInputBusy();
+      if (!this.inputBusy()) this.setInteractive(false);
+    },
+  });
+})();

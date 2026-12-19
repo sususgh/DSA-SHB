@@ -37,6 +37,7 @@ Object.assign(PetSprite.prototype, {
       { label: S.MENU_LABELS.todo, action: 'todo', hint: S.TODO_HOTKEY_HINT },
       { label: S.MENU_LABELS.whisper, action: 'whisper' },
       { label: S.MENU_LABELS.chat, action: 'chat', hint: S.CHAT_HOTKEY_HINT },
+      { label: '大肥鱼 2.0 控制台', action: 'bigfish' },
     ];
     // 「配图」：与浏览器端同一份分支（纳入对话的配图 / 其他），点一张就用它说一句；没有可用图时
     // 返回 null，整项不出现。数据来自拍平层吹入的条目级字段（this.pet.memes / chatImageEnabled /
@@ -142,6 +143,10 @@ Object.assign(PetSprite.prototype, {
     }
     if (leaf.action === 'chat') {
       this.showChatFromMenu(); // 打开对话弹窗（记忆经 host /chat 读写，浏览器/桌面同一实例共享）
+      return;
+    }
+    if (leaf.action === 'bigfish') {
+      this.toggleBigFishPanel();
       return;
     }
     if (leaf.action === 'todo') {
@@ -342,12 +347,32 @@ Object.assign(PetSprite.prototype, {
 
   // 快捷键「按住 M 说话」的两端：按下时若没有弹窗就先开一个，再让它开录；松开只收尾、不关窗，
   // 识别结果落进输入框等用户确认（不自动发送）。
-  startHearChat() {
+  async startHearChat() {
+    this.hearStartRequested = true;
+    if (window.petBridge && window.petBridge.getBigFishStatus) {
+      let status;
+      try {
+        status = await window.petBridge.getBigFishStatus();
+      } catch (error) {
+        this.hearStartRequested = false;
+        console.warn('[dsh-pet] 读取麦克风权限失败', error);
+        return;
+      }
+      // 按住 M 后立刻松开时，权限 IPC 可能尚未返回；松手必须取消尚未开始的录音。
+      if (!this.hearStartRequested) return;
+      if (!status.capabilities.microphone) {
+        this.hearStartRequested = false;
+        this.showWhisper('请先在「大肥鱼 2.0 控制台」开启麦克风权限');
+        return;
+      }
+    }
+    if (!this.hearStartRequested) return;
     if (!this.chatMount) this.showChatFromMenu();
     if (this.chatMount) this.chatMount.startHear();
   },
 
   stopHearChat() {
+    this.hearStartRequested = false;
     if (this.chatMount) this.chatMount.stopHear();
   },
 
