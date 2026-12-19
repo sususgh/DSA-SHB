@@ -40,8 +40,14 @@ function createWindowsInputController({ platform=process.platform, desktopCaptur
     const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:1,height:1},fetchWindowIcons:false});
     const source=sources.find(item=>item.id===sourceId); if(!source) throw new Error('target-window-not-found');
     stop('replaced'); target={sourceId,hwnd,name:String(source.name||'').slice(0,120)}; active=true; const leaseGeneration=generation;
-    leaseTimer=setTimer(()=>{if(generation===leaseGeneration) stop('lease-expired');},Math.max(1000,Math.min(leaseMs,5000))); leaseTimer?.unref?.();
+    renewLease();
     return {state:'active',target:target.name,leaseMs:Math.max(1000,Math.min(leaseMs,5000))};
+  }
+  function renewLease() {
+    if (leaseTimer) clearTimer(leaseTimer);
+    const leaseGeneration = generation;
+    leaseTimer = setTimer(() => { if (generation === leaseGeneration) stop('lease-expired'); }, Math.max(1000, Math.min(leaseMs, 5000)));
+    leaseTimer?.unref?.();
   }
   async function perform(action,key) {
     if(platform!=='win32') throw new Error('windows-input-only');
@@ -49,8 +55,8 @@ function createWindowsInputController({ platform=process.platform, desktopCaptur
     if(action==='tap'&&!Object.prototype.hasOwnProperty.call(ALLOWED_KEYS,key)) throw new Error('key-not-allowed');
     const args=['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',encodePowerShell(POWERSHELL_SOURCE)];
     const env={...process.env,BIGFISH_TARGET_HWND:String(target.hwnd),BIGFISH_ACTION:action,BIGFISH_KEY:action==='tap'?String(ALLOWED_KEYS[key]):''};
-    try { await run('powershell.exe',args,{windowsHide:true,timeout:2500,env,maxBuffer:1024*1024}); return {ok:true,action,key:key||null,target:target.name}; }
-    catch(error) { if(error&&(error.killed||error.signal||error.code==='ETIMEDOUT')) stop('input-process-timeout'); throw new Error(String(error?.stderr||error?.message||'windows-input-failed').trim().slice(0,300)); }
+    try { await run('powershell.exe',args,{windowsHide:true,timeout:2500,env,maxBuffer:1024*1024}); renewLease(); return {ok:true,action,key:key||null,target:target.name}; }
+    catch(error) { const detail=String(error?.stderr||error?.message||'windows-input-failed'); if(error&&(error.killed||error.signal||error.code==='ETIMEDOUT')) stop('input-process-timeout'); if(detail.includes('target-window-not-foreground')||detail.includes('target-window-unavailable')) stop('target-window-lost'); throw new Error(detail.trim().slice(0,300)); }
   }
   return { start, tapKey(key){return perform('tap',String(key||'').toUpperCase());}, click(){return perform('click');}, stop, getStatus(){return {state:active?'active':'stopped',target:target?.name||null};} };
 }
