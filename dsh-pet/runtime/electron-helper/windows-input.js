@@ -39,7 +39,7 @@ function createWindowsInputController({ platform=process.platform, desktopCaptur
     const hwnd=Number(match[1]); if(!Number.isSafeInteger(hwnd)||hwnd<=0) throw new Error('invalid-window-handle');
     const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:1,height:1},fetchWindowIcons:false});
     const source=sources.find(item=>item.id===sourceId); if(!source) throw new Error('target-window-not-found');
-    stop('replaced'); target={sourceId,hwnd,name:String(source.name||'').slice(0,120)}; active=true; const leaseGeneration=generation;
+    stop('replaced'); target={sourceId,hwnd,name:String(source.name||'').slice(0,120)}; active=true;
     renewLease();
     return {state:'active',target:target.name,leaseMs:Math.max(1000,Math.min(leaseMs,5000))};
   }
