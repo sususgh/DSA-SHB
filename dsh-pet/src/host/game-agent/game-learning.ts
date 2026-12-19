@@ -97,6 +97,7 @@ export class GameLearningStore {
     validateEvent(event);
     const game = this.#games.get(event.gameId) ?? createStats(event.gameId);
     game.sessions.add(event.sessionId);
+    if (game.sessions.size > 1000) game.sessions.delete(game.sessions.values().next().value as string);
     game.updatedAt = event.at ?? Date.now();
     switch (event.kind) {
       case 'shot': game.shots += 1; break;
@@ -105,7 +106,8 @@ export class GameLearningStore {
       case 'death': game.deaths += 1; break;
       case 'enemy-seen': {
         const enemy = normalizeLabel(event.enemyType ?? 'unknown');
-        game.enemies[enemy] = (game.enemies[enemy] ?? 0) + 1;
+        const key = Object.keys(game.enemies).length >= 64 && !(enemy in game.enemies) ? 'other' : enemy;
+        game.enemies[key] = (game.enemies[key] ?? 0) + 1;
         break;
       }
       case 'movement': game.movementSamples += 1; break;
@@ -115,6 +117,10 @@ export class GameLearningStore {
       game.reactionSamples += 1;
     }
     this.#games.set(event.gameId, game);
+    if (this.#games.size > 100) {
+      const oldest = [...this.#games.values()].filter((item) => item.gameId !== event.gameId).sort((a, b) => a.updatedAt - b.updatedAt)[0];
+      if (oldest) this.#games.delete(oldest.gameId);
+    }
     await this.#persist();
     return toSnapshot(game);
   }
@@ -174,6 +180,8 @@ function validateEvent(event: GameLearningEvent): void {
   if (!['shot', 'hit', 'miss', 'death', 'enemy-seen', 'movement'].includes(event.kind)) {
     throw new Error('invalid-event-kind');
   }
+  if (event.enemyType !== undefined && typeof event.enemyType !== 'string') throw new Error('invalid-enemy-type');
+  if (event.at !== undefined && (!Number.isFinite(event.at) || event.at < 0)) throw new Error('invalid-event-time');
   if (event.reactionMs !== undefined && (!Number.isFinite(event.reactionMs) || event.reactionMs < 0 || event.reactionMs > 120_000)) {
     throw new Error('invalid-reaction-time');
   }
