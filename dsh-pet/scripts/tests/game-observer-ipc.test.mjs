@@ -1,9 +1,7 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
-const { registerGameObserverIpc } = require('../../runtime/electron-helper/main/game-observer-ipc.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { registerGameObserverIpc } from '../../runtime/electron-helper/main/game-observer-ipc.js';
 
 function fixture() {
   const handlers = new Map();
