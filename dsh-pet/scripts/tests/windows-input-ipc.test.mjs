@@ -17,6 +17,6 @@ describe('Windows input IPC authorization',()=>{
  test('rejects untrusted sender',async()=>{
   const handlers=new Map();
   registerWindowsInputIpc({ipcMain:{handle:(name,fn)=>handlers.set(name,fn)},BrowserWindow:{fromWebContents:()=>null},desktopCapturer:{getSources:async()=>[]},petWindows:{state:{windows:new Map()}},isCapabilityEnabled:()=>true,platform:'win32'});
-  await assert.rejects(handlers.get('pet:bigfish-input-stop')({sender:{}}),/untrusted-sender/);
+  assert.throws(()=>handlers.get('pet:bigfish-input-stop')({sender:{}}),/untrusted-sender/);
  });
 });
