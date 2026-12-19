@@ -89,6 +89,18 @@ Tests are in `scripts/tests/game-observer.test.mjs` and included in `npm run tes
 
 **Important limitation:** this is the observer engine foundation, not yet the complete user-facing feature. It is not yet wired to Electron IPC, a game-window picker, the DSH minimize/restore UI, or the game vision/learning pipeline. Electron thumbnail capture is best-effort and may return empty frames for minimized, protected, or exclusive-fullscreen windows. The next integration step must add explicit UI consent and IPC ownership, then validate real Windows 10/11 behavior. DSH UI minimize must not stop this observer; explicit Stop, host shutdown, or revoked consent must.
 
+## Universal comment scanner — first implementation
+
+Added `src/host/comment-scanner/universal-visible-scanner.ts` and tests.
+
+- Uses a platform adapter registry for Douyin, Bilibili, Kuaishou, YouTube, Reddit and X, plus a generic semantic-DOM fallback for other websites.
+- Reads only currently rendered/visible comment-like DOM elements after an explicit user scan action; supports repeat scans and deduplication for manually loaded/lazy-loaded comment batches.
+- Bounds each scan to 500 candidates and each text to 4,000 characters; ignores hidden elements and broad page/article containers.
+- Does not call undocumented/private APIs, bypass authentication/CAPTCHA, scrape hidden content, or evade rate limits.
+- The output feeds the existing `analyzeCommentBatch()`, ChatGPT brief builder and human-reviewed Abuse Intelligence export adapter.
+
+**Not yet wired into the DSH UI/content-script lifecycle:** this is the reusable collector core and adapter registry, not a finished all-sites browser extension. Platform selectors are best-effort and may change; unsupported client apps need accessibility/UI automation adapters or official/export interfaces. Cross-origin embedded frames, virtualized lists and dynamically rendered app surfaces need dedicated adapters and permission tests.
+
 ## Vision and hearing perception foundation
 
 Typed multimodal contracts are now in `src/host/game-agent/perception.ts`, with tests in `perception.test.ts`.
