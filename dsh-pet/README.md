@@ -1,7 +1,17 @@
-# dsh-pet 🐾
+# SHB — BigFish DSH Plugin 🐟
 
-一只住在 DeepSeek Harness 里的桌面宠物，一百余个透明动画，可多开、能上桌面。
+SHB is an independently maintained DSH plugin for the BigFish desktop companion.
 
-安装与完整文档：**<https://github.com/PC2005-cloud/dsh-pet>**
+- Source repository: https://github.com/sususgh/DSA-SHB
+- npm package: @sususgh/shb
+- Current package version: 0.4.16
+- DSH plugin entry: `lib/index.js`
+- Browser client entry: `./client`
 
-许可：代码 MIT；素材禁止商用；二创在公开渠道须署名（同上链接）。
+Install the package through the DSH plugin manager using `@sususgh/shb`, once the package has been published to the npm registry.
+
+## Attribution and licensing
+
+The source project retains the original upstream attribution and all applicable third-party asset and character licenses. Code licensing and character/material usage rights are distinct; see the repository's LICENSE and README for the full notices.
+
+This repository is maintained by `sususgh`. It is not the npm package maintained by `PC2005-cloud`.
