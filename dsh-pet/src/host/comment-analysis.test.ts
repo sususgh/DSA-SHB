@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { analyzeComment, analyzeCommentBatch, buildChatGPTCommentBrief } from './comment-analysis.ts';
+import { analyzeComment, analyzeCommentBatch, buildChatGPTCommentBrief, toAbuseIntelligenceRecord } from './comment-analysis.ts';
 
 describe('comment analysis', () => {
   test('flags abusive text but leaves ordinary criticism for review', () => {
@@ -26,6 +26,16 @@ describe('comment analysis', () => {
     assert.equal(result[0].url, undefined);
     assert.throws(() => analyzeCommentBatch([]), /invalid-comment-batch-size/);
     assert.throws(() => analyzeCommentBatch(Array(501).fill({ platform: 'x', text: 'y' })), /invalid-comment-batch-size/);
+  });
+
+  test('exports reviewed samples in SuSu Abuse Intelligence ingest shape', () => {
+    const [item] = analyzeCommentBatch([{ platform: 'douyin', text: 'You are an idiot', id: 'c-1' }]);
+    assert.throws(() => toAbuseIntelligenceRecord(item, { reviewed: false }), /human-review/);
+    const record = toAbuseIntelligenceRecord(item, { reviewed: true, context: 'reply thread' });
+    assert.equal(record.comment_id, 'c-1');
+    assert.equal(record.source_type, 'dsh_bigfish_reviewed');
+    assert.ok(Array.isArray(record.candidate_labels));
+    assert.equal(record.review_status, 'unreviewed');
   });
 
   test('creates a safe ChatGPT handoff brief with the original comment text', () => {
