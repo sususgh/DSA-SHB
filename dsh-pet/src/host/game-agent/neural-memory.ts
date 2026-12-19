@@ -36,7 +36,10 @@ export const DEFAULT_MEMORY_POLICY: MemoryPolicy = Object.freeze({
 
 export class NeuralMemoryIndex {
   #items = new Map<string, EpisodicMemory>();
-  constructor(readonly policy: MemoryPolicy = DEFAULT_MEMORY_POLICY) {
+  readonly policy: MemoryPolicy;
+
+  constructor(policy: MemoryPolicy = DEFAULT_MEMORY_POLICY) {
+    this.policy = policy;
     if (policy.minConfidence < 0 || policy.minConfidence > 1 ||
         !Number.isInteger(policy.maxItems) || policy.maxItems < 1 ||
         !Number.isInteger(policy.maxSummaryLength) || policy.maxSummaryLength < 1) {
