@@ -45,34 +45,38 @@ interface PersistedLearning {
 
 /** A local-first experience recorder. It stores compact outcomes, never raw screenshots. */
 export class GameLearningStore {
-  #games = new Map<string, MutableStats>();
-  #loaded = false;
-  #loadPromise: Promise<void> | undefined;
-  #writeQueue: Promise<void> = Promise.resolve();
+  declare private games: Map<string, MutableStats>;
+  declare private loaded: boolean;
+  declare private loadPromise: Promise<void> | undefined;
+  declare private writeQueue: Promise<void>;
   readonly file: string;
 
   constructor(file: string) {
     this.file = file;
+    this.games = new Map<string, MutableStats>();
+    this.loaded = false;
+    this.loadPromise = undefined;
+    this.writeQueue = Promise.resolve();
   }
 
   async load(): Promise<void> {
-    if (this.#loaded) return;
-    if (this.#loadPromise) return this.#loadPromise;
-    this.#loadPromise = this.#readPersisted();
+    if (this.loaded) return;
+    if (this.loadPromise) return this.loadPromise;
+    this.loadPromise = this.readPersisted();
     try {
-      await this.#loadPromise;
+      await this.loadPromise;
     } finally {
-      this.#loadPromise = undefined;
+      this.loadPromise = undefined;
     }
   }
 
-  async #readPersisted(): Promise<void> {
+  private async readPersisted(): Promise<void> {
     let raw: string;
     try {
       raw = await readFile(this.file, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        this.#loaded = true;
+        this.loaded = true;
         return;
       }
       throw error;
@@ -90,15 +94,15 @@ export class GameLearningStore {
       if (!item || typeof item.gameId !== 'string' || !Array.isArray(item.sessions)) {
         throw new Error('game-learning-store-invalid-record');
       }
-      this.#games.set(item.gameId, { ...item, sessions: new Set(item.sessions) });
+      this.games.set(item.gameId, { ...item, sessions: new Set(item.sessions) });
     }
-    this.#loaded = true;
+    this.loaded = true;
   }
 
   async record(event: GameLearningEvent): Promise<GameLearningStats> {
     await this.load();
     validateEvent(event);
-    const game = this.#games.get(event.gameId) ?? createStats(event.gameId);
+    const game = this.games.get(event.gameId) ?? createStats(event.gameId);
     game.sessions.add(event.sessionId);
     if (game.sessions.size > 1000) game.sessions.delete(game.sessions.values().next().value as string);
     game.updatedAt = event.at ?? Date.now();
@@ -129,30 +133,30 @@ export class GameLearningStore {
       game.reactionTotal += event.reactionMs;
       game.reactionSamples += 1;
     }
-    this.#games.set(event.gameId, game);
-    if (this.#games.size > 100) {
-      const oldest = [...this.#games.values()]
+    this.games.set(event.gameId, game);
+    if (this.games.size > 100) {
+      const oldest = [...this.games.values()]
         .filter((item) => item.gameId !== event.gameId)
         .sort((a, b) => a.updatedAt - b.updatedAt)[0];
-      if (oldest) this.#games.delete(oldest.gameId);
+      if (oldest) this.games.delete(oldest.gameId);
     }
-    await this.#persist();
+    await this.persist();
     return toSnapshot(game);
   }
 
   get(gameId: string): GameLearningStats | undefined {
-    const item = this.#games.get(gameId);
+    const item = this.games.get(gameId);
     return item ? toSnapshot(item) : undefined;
   }
 
   list(): GameLearningStats[] {
-    return [...this.#games.values()].map(toSnapshot).sort((a, b) => b.updatedAt - a.updatedAt);
+    return [...this.games.values()].map(toSnapshot).sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  async #persist(): Promise<void> {
+  private async persist(): Promise<void> {
     const snapshot: PersistedLearning = {
       version: 1,
-      games: [...this.#games.values()].map((item) => ({
+      games: [...this.games.values()].map((item) => ({
         ...item,
         sessions: [...item.sessions],
       })),
@@ -163,8 +167,8 @@ export class GameLearningStore {
       await writeFile(temporary, JSON.stringify(snapshot, null, 2), { encoding: 'utf8', mode: 0o600 });
       await rename(temporary, this.file);
     };
-    const pending = this.#writeQueue.then(write, write);
-    this.#writeQueue = pending.catch(() => undefined);
+    const pending = this.writeQueue.then(write, write);
+    this.writeQueue = pending.catch(() => undefined);
     await pending;
   }
 }
