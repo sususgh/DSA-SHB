@@ -63,6 +63,29 @@ contextBridge.exposeInMainWorld('petBridge', {
   captureScreen() {
     return ipcRenderer.invoke('pet:capture-screen');
   },
+  // 游戏观察：仅列出窗口、显式选择后启动；帧只通过 IPC 瞬时传递，不写入磁盘。
+  listGameWindows() {
+    return ipcRenderer.invoke('pet:game-list-windows');
+  },
+  startGameObserver(options) {
+    return ipcRenderer.invoke('pet:game-observer-start', options);
+  },
+  getGameObserverStatus() {
+    return ipcRenderer.invoke('pet:game-observer-status');
+  },
+  stopGameObserver() {
+    return ipcRenderer.invoke('pet:game-observer-stop');
+  },
+  onGameFrame(cb) {
+    const listener = (_event, frame) => cb(frame);
+    ipcRenderer.on('pet:game-frame', listener);
+    return () => ipcRenderer.removeListener('pet:game-frame', listener);
+  },
+  onGameObserverState(cb) {
+    const listener = (_event, state) => cb(state);
+    ipcRenderer.on('pet:game-observer-state', listener);
+    return () => ipcRenderer.removeListener('pet:game-observer-state', listener);
+  },
   // 宠物间碰撞（跨窗 broker）：位置与速度随 setBounds 捎带，主进程汇聚后广播；被撞方收 pet:hit 后按新初速抛出。
   onFlightStates(cb) {
     ipcRenderer.on('pet:flight-states', (e, states) => cb(states));
