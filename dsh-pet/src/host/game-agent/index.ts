@@ -11,3 +11,12 @@ export {
   type PairingEntrance,
   type PairingRequest,
 } from './pairing-broker.ts';
+export {
+  GameLearningStore,
+  mayUseCloudAnalysis,
+  type GameAnalysisMode,
+  type GameLearningEvent,
+  type GameLearningEventKind,
+  type GameLearningStats,
+  type GameTokenBudget,
+} from './game-learning.ts';
