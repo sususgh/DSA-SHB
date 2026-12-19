@@ -52,7 +52,7 @@ function attr(el: Element, names: string[]): string | undefined {
 export function scanVisibleComments(doc: Document, now = Date.now()): VisibleComment[] {
   const host = doc.location.hostname.toLowerCase();
   const adapter = BUILTIN_COMMENT_ADAPTERS.find((a) => a.id !== 'generic' && a.matches(host));
-  const selectors = [...(adapter?.selectors ?? []), ...BUILTIN_COMMENT_ADAPTERS.at(-1)!.selectors];
+  const selectors = [...(adapter?.selectors ?? []), ...BUILTIN_COMMENT_ADAPTERS[BUILTIN_COMMENT_ADAPTERS.length - 1]!.selectors];
   const found = new Map<string, VisibleComment>();
   for (const selector of selectors) {
     let nodes: NodeListOf<Element>;
