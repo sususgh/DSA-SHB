@@ -7,7 +7,7 @@
  */
 const { createGameObserver } = require('../game-observer.js');
 
-function registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petWindows, platform = process.platform }) {
+function registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petWindows, platform = process.platform, isCapabilityEnabled = () => false }) {
   let ownerWebContentsId = null;
   let ownerDestroyedHandler = null;
 
@@ -45,13 +45,19 @@ function registerGameObserverIpc({ ipcMain, BrowserWindow, desktopCapturer, petW
     return win;
   }
 
+  function requireScreenPermission() {
+    if (!isCapabilityEnabled('screenObservation')) throw new Error('game-observer-screen-permission-required');
+  }
+
   ipcMain.handle('pet:game-list-windows', async (event) => {
     requireOwnedWindow(event);
+    requireScreenPermission();
     return observer.listWindows();
   });
 
   ipcMain.handle('pet:game-observer-start', async (event, options = {}) => {
     const win = requireOwnedWindow(event);
+    requireScreenPermission();
     if (ownerWebContentsId !== null && ownerWebContentsId !== event.sender.id) {
       throw new Error('game-observer-already-owned');
     }
