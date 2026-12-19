@@ -29,8 +29,8 @@ test('BigFish capability IPC is limited to helper-owned pet windows', async () =
   assert.equal(changed.capabilities.microphone, true);
   assert.equal(messages.at(-1).channel, 'pet:bigfish-status');
 
-  await assert.rejects(
-    handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
+  assert.throws(
+    () => handlers.get('pet:bigfish-capability')({ sender: new EventEmitter() }, { name: 'inputControl', enabled: true }),
     /bigfish-untrusted-sender/,
   );
 
