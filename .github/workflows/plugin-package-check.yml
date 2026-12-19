@@ -7,8 +7,14 @@ on:
       - "openapi.yaml"
       - ".github/workflows/plugin-package-check.yml"
   push:
+    branches:
+      - "main"
     tags:
       - "v*"
+    paths:
+      - "dsh-pet/**"
+      - "openapi.yaml"
+      - ".github/workflows/plugin-package-check.yml"
   workflow_dispatch:
     inputs:
       tag:
