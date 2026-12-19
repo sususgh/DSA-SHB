@@ -89,6 +89,28 @@ Tests are in `scripts/tests/game-observer.test.mjs` and included in `npm run tes
 
 **Important limitation:** this is the observer engine foundation, not yet the complete user-facing feature. It is not yet wired to Electron IPC, a game-window picker, the DSH minimize/restore UI, or the game vision/learning pipeline. Electron thumbnail capture is best-effort and may return empty frames for minimized, protected, or exclusive-fullscreen windows. The next integration step must add explicit UI consent and IPC ownership, then validate real Windows 10/11 behavior. DSH UI minimize must not stop this observer; explicit Stop, host shutdown, or revoked consent must.
 
+## Vision and hearing perception foundation
+
+Typed multimodal contracts are now in `src/host/game-agent/perception.ts`, with tests in `perception.test.ts`.
+
+- Vision contract: bounded selected-game frames, scene classification, entity detections/bounding boxes, motion relation, HUD values, confidence and model provenance.
+- Hearing contract: short PCM chunks from explicitly selected microphone/system-audio source, speech transcript, language and sound-event labels (gunshots, explosions, footsteps, alarms, etc.).
+- Consent is session-bound and expires. Microphone capture requires explicit permission; sending microphone audio to a cloud model requires separate cloud-audio consent.
+- Frame/audio validation bounds size, dimensions, sample rate, channels and chunk duration.
+- Only compact observations are shaped for memory; raw media is not retained by this contract.
+
+**Implementation boundary:** these are typed interfaces, validation and memory adapters, not installed vision/ASR neural models or OS capture pipelines. Windows Graphics Capture/DXGI, microphone/system-audio capture, OCR/object detection, VAD/ASR and model inference still need concrete adapters and Windows integration tests. No claim of live perception accuracy is made.
+
+## SuSu Abuse Intelligence repository integration
+
+The separate research repository is `sususgh/susu-abuse-intelligence` (private). BigFish now has an explicit export adapter, `toAbuseIntelligenceRecord()`, that emits fields compatible with its JSONL importer: `comment_id`, `text`, `source_type`, `source_url`, `created_at`, `context`, and `thread_id`, plus candidate labels and confidence.
+
+- Supported source targets in the first collector design: authorized Douyin/Bilibili desktop/browser surfaces and other platforms, via permitted APIs, user-authorized exports or visible-page collection where allowed.
+- The extension/desktop collector must not bypass login, CAPTCHA, access controls, privacy settings or platform rate limits.
+- A user reviews each batch before export. Author identifiers are omitted by default; raw comment text and source evidence are kept distinct from model-generated analysis.
+- Candidate labels are not training truth. The receiving repository's importer normalizes records and initializes them as `unreviewed`; independent human annotation is required before training.
+- BigFish does not automatically write arbitrary collected content into the research repository. The authenticated repository sync/JSONL import action remains to be connected.
+
 ## Malicious-comment analysis handoff
 
 The first reusable triage core is in `src/host/comment-analysis.ts`, with tests in `src/host/comment-analysis.test.ts`.
