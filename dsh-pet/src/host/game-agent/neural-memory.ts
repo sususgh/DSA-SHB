@@ -37,11 +37,12 @@ export const DEFAULT_MEMORY_POLICY: MemoryPolicy = Object.freeze({
 });
 
 export class NeuralMemoryIndex {
-  #items = new Map<string, EpisodicMemory>();
+  declare private items: Map<string, EpisodicMemory>;
   readonly policy: MemoryPolicy;
 
   constructor(policy: MemoryPolicy = DEFAULT_MEMORY_POLICY) {
     this.policy = policy;
+    this.items = new Map<string, EpisodicMemory>();
     if (
       policy.minConfidence < 0 ||
       policy.minConfidence > 1 ||
@@ -77,7 +78,7 @@ export class NeuralMemoryIndex {
     if (!Array.isArray(input.evidence) || !input.evidence.length || input.evidence.length > 16) {
       throw new Error('invalid-memory-evidence-count');
     }
-    if (this.#items.has(input.id)) return this.#items.get(input.id)!;
+    if (this.items.has(input.id)) return this.items.get(input.id)!;
     const evidence = input.evidence.map((item) => {
       if (!['vision', 'audio', 'text', 'action'].includes(item.modality)) throw new Error('invalid-memory-modality');
       if (
@@ -110,13 +111,13 @@ export class NeuralMemoryIndex {
       status: 'candidate',
       createdAt: input.now ?? Date.now(),
     });
-    this.#items.set(memory.id, memory);
-    this.#trim();
+    this.items.set(memory.id, memory);
+    this.trim();
     return memory;
   }
 
   verify(id: string, note: string, now = Date.now()): EpisodicMemory {
-    const item = this.#require(id);
+    const item = this.require(id);
     if (item.status !== 'candidate') throw new Error('memory-not-candidate');
     if (item.evidence.some((e) => e.confidence < this.policy.minConfidence)) {
       throw new Error('memory-confidence-below-threshold');
@@ -128,25 +129,25 @@ export class NeuralMemoryIndex {
       verifiedAt: now,
       verificationNote: note.trim().slice(0, 500),
     });
-    this.#items.set(id, verified);
+    this.items.set(id, verified);
     return verified;
   }
 
   reject(id: string, note: string): EpisodicMemory {
-    const item = this.#require(id);
+    const item = this.require(id);
     if (item.status !== 'candidate') throw new Error('memory-not-candidate');
     const rejected: EpisodicMemory = Object.freeze({
       ...item,
       status: 'rejected',
       verificationNote: note.trim().slice(0, 500),
     });
-    this.#items.set(id, rejected);
+    this.items.set(id, rejected);
     return rejected;
   }
 
   /** Retrieval defaults to trusted memories only; candidates require explicit opt-in. */
   retrieve(topicId: string, includeCandidates = false): EpisodicMemory[] {
-    return [...this.#items.values()]
+    return [...this.items.values()]
       .filter(
         (item) =>
           item.topicId === topicId &&
@@ -156,24 +157,24 @@ export class NeuralMemoryIndex {
   }
 
   get(id: string): EpisodicMemory | undefined {
-    return this.#items.get(id);
+    return this.items.get(id);
   }
   list(): EpisodicMemory[] {
-    return [...this.#items.values()].sort((a, b) => b.createdAt - a.createdAt);
+    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt);
   }
   get size(): number {
-    return this.#items.size;
+    return this.items.size;
   }
 
-  #require(id: string): EpisodicMemory {
-    const item = this.#items.get(id);
+  private require(id: string): EpisodicMemory {
+    const item = this.items.get(id);
     if (!item) throw new Error('memory-not-found');
     return item;
   }
-  #trim(): void {
-    while (this.#items.size > this.policy.maxItems) {
-      const oldest = [...this.#items.values()].sort((a, b) => a.createdAt - b.createdAt)[0];
-      if (oldest) this.#items.delete(oldest.id);
+  private trim(): void {
+    while (this.items.size > this.policy.maxItems) {
+      const oldest = [...this.items.values()].sort((a, b) => a.createdAt - b.createdAt)[0];
+      if (oldest) this.items.delete(oldest.id);
     }
   }
 }
