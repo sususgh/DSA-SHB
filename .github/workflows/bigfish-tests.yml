@@ -9,6 +9,7 @@ on:
       - ".github/workflows/bigfish-tests.yml"
   push:
     branches:
+      - "main"
       - "feature/bigfish-2-control-center"
       - "feature/bigfish-windows-input-control"
     paths:
