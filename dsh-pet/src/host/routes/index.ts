@@ -20,6 +20,7 @@ import { handleFocusBrowserRoutes } from './focus-browser.ts';
 import { handleGameLearningRoutes } from './game-learning.ts';
 import { handleInteractionRoutes } from './interaction.ts';
 import { handleMenuRoutes } from './menu.ts';
+import { handleNeuralMemoryRoutes } from './neural-memory.ts';
 import { handleMemoryRoutes } from './memory.ts';
 import { handleMotionRoutes } from './motion.ts';
 import { handlePlaybackRoutes } from './playback.ts';
@@ -39,6 +40,7 @@ const HANDLERS: readonly RouteHandler[] = [
   handleRevealRoutes,
   handleFocusBrowserRoutes,
   handleGameLearningRoutes,
+  handleNeuralMemoryRoutes,
   handleMenuRoutes,
   handleStateRoutes,
   handleSessionRoutes,

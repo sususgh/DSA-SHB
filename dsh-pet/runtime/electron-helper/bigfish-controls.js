@@ -50,7 +50,12 @@
       '.dsh-pet-bigfish-panel .bf-status{padding:7px 9px;border-radius:8px;background:#f1f4f7;color:#4b5663;margin:8px 0}',
       '.dsh-pet-bigfish-panel .bf-preview{display:block;width:100%;max-height:150px;object-fit:contain;background:#15191f;border-radius:8px;margin:8px 0}',
       '.dsh-pet-bigfish-panel .bf-section{margin-top:12px;font-weight:700}',
-      '.dsh-pet-bigfish-panel .bf-muted{font-size:11px;color:#77818d}'
+      '.dsh-pet-bigfish-panel .bf-muted{font-size:11px;color:#77818d}',
+      '.dsh-pet-bigfish-panel textarea,.dsh-pet-bigfish-panel input{width:100%;margin:5px 0;padding:8px;border:1px solid #cbd3dd;border-radius:8px;background:#fff;color:#20242a;font:inherit}',
+      '.dsh-pet-bigfish-panel textarea{min-height:64px;resize:vertical}',
+      '.dsh-pet-bigfish-panel .bf-memory-card{padding:8px;margin:7px 0;border:1px solid #e1e6ec;border-radius:9px;background:#fafbfd}',
+      '.dsh-pet-bigfish-panel .bf-memory-card strong{display:block}',
+      '.dsh-pet-bigfish-panel .bf-memory-card small{display:block;color:#697380;overflow-wrap:anywhere}'
     ].join('');
     document.head.appendChild(style);
   }
@@ -138,6 +143,27 @@
       micActions.append(startMic, stopMic);
       panel.appendChild(micActions);
       panel.appendChild(make('p', 'bf-muted', '语音识别结果进入现有对话框，由你确认后再发送。'));
+
+      panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
+      const memoryTopic = make('input');
+      memoryTopic.placeholder = '主题 / 游戏 ID（例如 game-demo）';
+      memoryTopic.value = 'general';
+      panel.appendChild(memoryTopic);
+      const memorySummary = make('textarea');
+      memorySummary.placeholder = '写下希望大肥鱼记住的观察或经验。原始截图和音频不会保存。';
+      panel.appendChild(memorySummary);
+      const memoryActions = make('div', 'bf-actions');
+      const memoryAdd = button('保存为待审核记忆', 'bf-primary');
+      const memoryRefresh = button('刷新记忆');
+      memoryActions.append(memoryAdd, memoryRefresh);
+      panel.appendChild(memoryActions);
+      const memoryReviewNote = make('input');
+      memoryReviewNote.value = '已由用户核对';
+      memoryReviewNote.placeholder = '审核说明（验证时必填）';
+      panel.appendChild(memoryReviewNote);
+      const memoryList = make('div', 'bf-muted', '正在读取记忆…');
+      panel.appendChild(memoryList);
+      this.bigFishMemoryElements = { memoryTopic, memorySummary, memoryAdd, memoryRefresh, memoryReviewNote, memoryList };
 
       panel.appendChild(make('div', 'bf-section', '其他神经模块'));
       panel.appendChild(make('p', 'bf-muted', '系统音频、后台学习、键鼠行动仍标记为未接入；不会假装执行。'));
@@ -253,6 +279,110 @@
       });
       startMic.addEventListener('click', () => void this.startHearChat());
       stopMic.addEventListener('click', () => this.stopHearChat());
+      const refreshMemory = async () => {
+        try {
+          const response = await fetch(BASE + '/neural-memory?includeCandidates=true', { cache: 'no-store' });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || 'memory-load-failed');
+          memoryList.replaceChildren();
+          if (!payload.memories.length) {
+            memoryList.textContent = '还没有保存的记忆。';
+            return;
+          }
+          for (const item of payload.memories) {
+            const card = make('div', 'bf-memory-card');
+            const status = item.status === 'verified' ? '已验证' : item.status === 'candidate' ? '待审核' : '已拒绝';
+            card.appendChild(make('strong', '', status + ' · ' + item.topicId));
+            card.appendChild(make('small', '', item.evidence.map((entry) => entry.summary).join(' / ')));
+            if (item.status === 'candidate') {
+              const actions = make('div', 'bf-actions');
+              const verify = button('验证并记住');
+              const reject = button('拒绝');
+              verify.addEventListener('click', async () => {
+                const note = memoryReviewNote.value.trim();
+                if (!note) {
+                  memoryList.textContent = '验证前请填写审核说明。';
+                  return;
+                }
+                try {
+                  const res = await fetch(BASE + '/neural-memory/verify', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ id: item.id, note }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok || data.ok === false) throw new Error(data.message || 'memory-verify-failed');
+                  await refreshMemory();
+                } catch (error) {
+                  memoryList.textContent = '验证失败：' + String(error && error.message || error);
+                }
+              });
+              reject.addEventListener('click', async () => {
+                const note = memoryReviewNote.value.trim();
+                if (!note) {
+                  memoryList.textContent = '拒绝前请填写审核说明。';
+                  return;
+                }
+                try {
+                  const res = await fetch(BASE + '/neural-memory/reject', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ id: item.id, note }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok || data.ok === false) throw new Error(data.message || 'memory-reject-failed');
+                  await refreshMemory();
+                } catch (error) {
+                  memoryList.textContent = '拒绝失败：' + String(error && error.message || error);
+                }
+              });
+              actions.append(verify, reject);
+              card.appendChild(actions);
+            }
+            memoryList.appendChild(card);
+          }
+        } catch (error) {
+          memoryList.textContent = '读取记忆失败：' + String(error && error.message || error);
+        }
+      };
+      memoryRefresh.addEventListener('click', () => void refreshMemory());
+      memoryAdd.addEventListener('click', async () => {
+        const summary = memorySummary.value.trim();
+        const topicId = memoryTopic.value.trim();
+        if (!summary || !topicId) {
+          memoryList.textContent = '请填写记忆内容和主题。';
+          return;
+        }
+        try {
+          const now = Date.now();
+          const response = await fetch(BASE + '/neural-memory/candidates', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              id: 'memory-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+              sessionId: 'desktop-' + now.toString(36),
+              topicId,
+              now,
+              evidence: [{
+                modality: 'text',
+                sourceId: 'user-entered-note',
+                observedAt: now,
+                modelId: 'desktop-user-note',
+                confidence: 1,
+                summary,
+              }],
+            }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || 'memory-save-failed');
+          memorySummary.value = '';
+          await refreshMemory();
+        } catch (error) {
+          memoryList.textContent = '保存失败：' + String(error && error.message || error);
+        }
+      });
+      void refreshMemory();
+
       stopAll.addEventListener('click', async () => {
         try {
           try { await window.petBridge.stopGameObserver(); } catch (_) {}

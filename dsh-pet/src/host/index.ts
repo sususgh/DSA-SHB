@@ -42,6 +42,7 @@ import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
 import { join } from 'node:path';
 import { GameLearningStore } from './game-agent/game-learning.ts';
+import { NeuralMemoryStore } from './game-agent/neural-memory-store.ts';
 import type { PetRouteDeps } from './routes/types.ts';
 
 /** 插件行 id（与 cordis.patch.yml 一致） */
@@ -113,6 +114,8 @@ export function apply(ctx: any): void {
   const todos = new TodoStore({ file: join(userRoot, TODO_FILE_NAME), log });
   // 游戏经验独立于对话记忆：只保存可验证的行为指标，不将原始游戏画面写入记忆。
   const gameLearning = new GameLearningStore(join(userRoot, 'game-learning.json'));
+  // 多模态情景记忆只持久化有来源的短摘要，不落盘原始图像或音频。
+  const neuralMemory = new NeuralMemoryStore(join(userRoot, 'bigfish-neural-memory.json'));
 
   const desktopHelper = createDesktopHelper({
     ctx,
@@ -195,6 +198,7 @@ export function apply(ctx: any): void {
     ctx,
     todos,
     gameLearning,
+    neuralMemory,
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。
