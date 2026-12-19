@@ -86,7 +86,9 @@ describe('BigFish background learning consent route', () => {
         method: 'POST',
         body: JSON.stringify({ enabled: 'yes' }),
       });
-      assert.equal(jsonObject(result).status, 400);
+      assert.ok(result);
+      assert.equal(result.kind, 'json');
+      assert.equal(result.status, 400);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
