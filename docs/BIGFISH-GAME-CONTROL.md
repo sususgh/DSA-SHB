@@ -2,18 +2,37 @@
 
 ## Product contract
 
-BigFish Game Control is a capability exposed by the DSH plugin. The user starts it from the ChatGPT conversation's **Control computer** action; the plugin does not silently take control merely because a game is detected.
+BigFish Game Control is a capability exposed by the DSH plugin. It has **two user-facing control entrances** backed by one shared control core:
 
-The DSH desktop companion is the local execution endpoint. ChatGPT/BigFish sends typed, bounded actions through the authenticated DSH control bridge. The desktop companion captures the selected game window, reports frames/state, and executes permitted keyboard, pointer, or gamepad inputs.
+1. **Mobile ChatGPT QR entrance:** the DSH desktop companion displays a short-lived pairing QR code. The user scans it from the ChatGPT app on their phone, confirms the matching session, and then uses ChatGPT to observe/control the approved computer session.
+2. **DSH plugin entrance:** the user starts control directly from the DSH plugin conversation/interface on the computer. The plugin requests the same local approval and then sends typed actions through the same control core.
 
-## User flow
+Neither entrance bypasses local consent. QR pairing proves possession of the pairing challenge; it does not itself grant computer-control permission. The user must approve the device/session, target game window, mode, capabilities, and duration on the computer. Both entrances create the same kind of short-lived control lease and use the same authenticated DSH control bridge.
 
-1. User invokes **Control computer** in the ChatGPT conversation.
-2. DSH desktop companion displays the requesting session, target game/window, requested capabilities, and duration.
+The DSH desktop companion is the local execution endpoint. It captures the selected game window, reports frames/state, and executes permitted keyboard, pointer, or gamepad inputs. The two entrances must not create separate input drivers, permission stores, or memory systems.
+
+## User flows
+
+### Entrance A — mobile ChatGPT QR pairing
+
+1. User opens the DSH desktop companion and selects **Pair with mobile ChatGPT**.
+2. The companion displays a one-time QR challenge and a human-readable short pairing code. The challenge is random, single-use, bound to this computer/session, and expires quickly.
+3. User scans the QR code using ChatGPT on the phone and confirms the displayed computer/session identity.
+4. The computer displays the requesting phone session, target game/window, requested capabilities, and duration. The user explicitly approves locally; QR scanning alone never authorizes control.
+5. ChatGPT on the phone sends typed, bounded actions through the authenticated DSH bridge while the lease remains active.
+
+### Entrance B — direct DSH plugin control
+
+1. User invokes **Control computer** from the DSH plugin interface/conversation.
+2. The DSH desktop companion displays the requesting plugin session, target game/window, requested capabilities, and duration.
 3. User explicitly approves on the computer. Approval creates a short-lived control lease.
-4. While the lease is active, the agent may observe the selected game and issue typed input actions. It may not run arbitrary shell commands, read unrelated files, install software, or access unrelated windows.
-5. The user can reclaim input at any time using a global emergency-stop hotkey or the desktop companion's Stop button. Stop revokes the lease immediately.
-6. Lease expiry, companion disconnect, game-window change, or host shutdown also revokes control.
+4. The plugin sends typed, bounded actions through the same authenticated DSH bridge.
+
+### Shared session lifecycle
+
+1. While the lease is active, the agent may observe the selected game and issue only approved typed input actions. It may not run arbitrary shell commands, read unrelated files, install software, or access unrelated windows.
+2. The user can reclaim input at any time using a global emergency-stop hotkey or the desktop companion's Stop button. Stop revokes the lease immediately for either entrance.
+3. Lease expiry, companion disconnect, game-window change, or host shutdown also revokes control.
 
 ## Control modes
 
