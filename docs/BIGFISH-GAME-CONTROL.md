@@ -7,7 +7,7 @@ BigFish Game Control is a capability exposed by the DSH plugin. It has **two use
 1. **Mobile ChatGPT QR entrance:** the DSH desktop companion displays a short-lived pairing QR code. The user scans it from the ChatGPT app on their phone, confirms the matching session, and then uses ChatGPT to observe/control the approved computer session.
 2. **DSH plugin entrance:** the user starts control directly from the DSH plugin conversation/interface on the computer. The plugin requests the same local approval and then sends typed actions through the same control core.
 
-Neither entrance bypasses local consent. QR pairing proves possession of the pairing challenge; it does not itself grant computer-control permission. The user must approve the device/session, target game window, mode, capabilities, and duration on the computer. Both entrances create the same kind of short-lived control lease and use the same authenticated DSH control bridge.
+Neither entrance bypasses local consent. QR pairing proves possession of the pairing challenge; it does not itself grant computer-control permission. The user must approve the device/session, target game window, mode, capabilities, and duration on the computer. Both entrances create the same approval-request type and, after local approval, the same short-lived control lease and authenticated DSH control bridge. The DSH desktop **Control computer** switch starts the direct entrance and does not require scanning.
 
 The DSH desktop companion is the local execution endpoint. It captures the selected game window, reports frames/state, and executes permitted keyboard, pointer, or gamepad inputs. The two entrances must not create separate input drivers, permission stores, or memory systems.
 
@@ -57,12 +57,18 @@ Game Vision -> state estimate -> planner -> typed action -> observed result -> e
 
 Game-specific memories are stored separately from personal/shared conversational memory. The learner records verified observations, action/outcome pairs, confidence, game/version/window identity, and provenance. It must not treat a failed guess as a fact. Model training is a later opt-in phase; experience logging and retrieval are not themselves neural-network training.
 
+## Implementation status (2026-12-19)
+
+- Implemented in this branch: consent-scoped `GameControlLease`; one-time QR challenge creation and redemption; direct DSH approval-request creation; shared approval-request lifecycle; unit tests for lease and pairing foundations.
+- Not implemented yet: desktop UI toggle, QR rendering/scanner handoff, authenticated network transport, persistent device identity, Windows game-window capture, OS input execution, live ChatGPT tool registration, and autonomous game learning.
+- Pairing broker is currently an in-process foundation, not a network service. Its QR payload must be consumed only by the authenticated DSH pairing endpoint; do not expose the secret in logs or analytics.
+
 ## Delivery milestones
 
-1. Consent/lease state machine and emergency stop contract.
+1. Consent/lease state machine and shared QR/direct-DSH pairing foundation. (Foundation implemented; UI and integration pending.)
 2. Authenticated desktop bridge and selected-window capture.
 3. Typed keyboard/mouse/gamepad controller with reliable release.
-4. Game companion overlay and ChatGPT tool/action integration.
+4. DSH **Control computer** UI, QR rendering, and ChatGPT tool/action integration.
 5. Vision/state extraction and voice dialogue.
 6. Game-specific memory, replay/evaluation, imitation learning, and optional reinforcement learning.
 
