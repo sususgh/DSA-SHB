@@ -1,6 +1,6 @@
 {
   "name": "dsh-pet",
-  "version": "0.4.12",
+  "version": "0.4.15",
   "description": "DSA 桌面宠物：面向 DeepSeek Harness 的互动桌宠，支持丰富动画、桌面悬浮窗、浏览器模式、独立运行、语音对话、多宠物管理与自定义宠物包。由 sususgh 独立维护和持续开发。",
   "icon": "assets/logo.png",
   "keywords": [
