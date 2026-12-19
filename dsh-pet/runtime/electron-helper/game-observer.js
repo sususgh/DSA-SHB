@@ -93,10 +93,10 @@ function createGameObserver({
   }
 
   function start({ sourceId, interval = DEFAULT_INTERVAL_MS } = {}) {
-    if (platform !== 'win32') throw new Error('game-observer-windows-only');
     if (typeof sourceId !== 'string' || !sourceId.trim() || sourceId.length > 512) {
       throw new Error('game-observer-source-required');
     }
+    if (platform !== 'win32') throw new Error('game-observer-windows-only');
     stop('replaced');
     selectedSourceId = sourceId;
     intervalMs = clampInterval(interval);
