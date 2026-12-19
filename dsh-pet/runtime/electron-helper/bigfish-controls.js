@@ -10,7 +10,7 @@
     { name: 'screenObservation', label: '视觉观察', detail: '手动截屏、选择游戏窗口并查看实时预览。画面只在内存中短暂传递。', active: true },
     { name: 'microphone', label: '麦克风 / 听觉输入', detail: '允许使用现有按住说话与语音识别功能。', active: true },
     { name: 'systemAudio', label: '系统声音识别', detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。', active: true },
-    { name: 'backgroundLearning', label: '后台学习', detail: '学习任务适配器尚未接入，当前不会后台采集或训练。', active: false },
+    { name: 'backgroundLearning', label: '后台学习', detail: '仅把已校验的结构化游戏事件写成待审核记忆候选；每 10 秒续租，helper 关闭后 30 秒自动失效。', active: true },
     { name: 'inputControl', label: '键鼠行动', detail: '受控键鼠执行器尚未接入，当前不会模拟键鼠操作。', active: false },
   ];
 
@@ -151,6 +151,10 @@
               const enabled = current.capabilities[item.name] !== true;
               const next = await window.petBridge.setBigFishCapability(item.name, enabled);
               updateStatus(next);
+              if (item.name === 'backgroundLearning') {
+                if (enabled) await startLearningHeartbeat();
+                else await stopLearningHeartbeat();
+              }
             } catch (error) {
               statusLine.textContent = '权限更新失败：' + String(error && error.message || error);
             }
@@ -235,7 +239,7 @@
       this.bigFishMemoryElements = { memoryTopic, memorySummary, memoryAdd, memoryRefresh, memoryReviewNote, memoryList };
 
       panel.appendChild(make('div', 'bf-section', '其他神经模块'));
-      panel.appendChild(make('p', 'bf-muted', '系统音频、后台学习、键鼠行动仍标记为未接入；不会假装执行。'));
+      panel.appendChild(make('p', 'bf-muted', '后台学习只处理已提交的结构化游戏事件，不采集屏幕/麦克风、不调用云模型，也不会自动验证候选记忆。键鼠行动仍未接入。'));
 
       const stopAll = button('关闭全部已授权能力', 'bf-danger');
       panel.appendChild(stopAll);
@@ -252,6 +256,53 @@
       };
       this.syncInputBusy();
       this.setInteractive(true);
+
+      const stopLearningHeartbeat = async () => {
+        if (window.__bigFishLearningHeartbeat) {
+          clearInterval(window.__bigFishLearningHeartbeat);
+          window.__bigFishLearningHeartbeat = null;
+        }
+        try {
+          await fetch(BASE + '/learning-consent', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ enabled: false }),
+          });
+        } catch (_) {}
+      };
+
+      const startLearningHeartbeat = async () => {
+        if (window.__bigFishLearningHeartbeat) return;
+        const renew = async () => {
+          const response = await fetch(BASE + '/learning-consent', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ enabled: true }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || 'learning-consent-renewal-failed');
+        };
+        try {
+          await renew();
+          window.__bigFishLearningHeartbeat = setInterval(() => {
+            void renew().catch(async (error) => {
+              clearInterval(window.__bigFishLearningHeartbeat);
+              window.__bigFishLearningHeartbeat = null;
+              statusLine.textContent = '后台学习授权续租失败，已停止：' + String(error && error.message || error);
+              try {
+                const state = await window.petBridge.setBigFishCapability('backgroundLearning', false);
+                updateStatus(state);
+              } catch (_) {}
+            });
+          }, 10_000);
+        } catch (error) {
+          statusLine.textContent = '后台学习授权失败：' + String(error && error.message || error);
+          try {
+            const state = await window.petBridge.setBigFishCapability('backgroundLearning', false);
+            updateStatus(state);
+          } catch (_) {}
+        }
+      };
 
       const updateStatus = (state) => {
         if (!state || !state.capabilities) return;
@@ -277,6 +328,9 @@
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
           audioState.textContent = '系统声音权限已撤销，采集已停止。';
+        }
+        if (state.capabilities.backgroundLearning !== true && window.__bigFishLearningHeartbeat) {
+          void stopLearningHeartbeat();
         }
       };
 
@@ -466,6 +520,7 @@
         try {
           try { await window.petBridge.stopGameObserver(); } catch (_) {}
           this.stopBigFishAudioCapture();
+          await stopLearningHeartbeat();
           const state = await window.petBridge.stopBigFishCapabilities();
           updateStatus(state);
           gameState.textContent = '已停止所有观察与授权能力。';
@@ -476,7 +531,10 @@
         }
       });
 
-      void window.petBridge.getBigFishStatus().then(updateStatus).catch((error) => {
+      void window.petBridge.getBigFishStatus().then((state) => {
+        updateStatus(state);
+        if (state.capabilities.backgroundLearning === true) void startLearningHeartbeat();
+      }).catch((error) => {
         statusLine.textContent = '读取能力状态失败：' + String(error && error.message || error);
       });
     },
