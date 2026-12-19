@@ -187,7 +187,7 @@ describe('frameToToast：失败类正文', () => {
 
 describe('notificationSpeechText：完整回复朗读文本', () => {
   test('复用通知 Markdown 清理规则，但不截成 80 字横幅', () => {
-    const text = '这是完整回复，**保留正文**。\\n\\`\\`\\`ts\\nconst secret = 1;\\n\\`\\`\\`\\n后续结论。';
+    const text = ['这是完整回复，**保留正文**。', '```ts', 'const secret = 1;', '```', '后续结论。'].join('\n');
     assert.equal(notificationSpeechText(text), '这是完整回复，保留正文。 后续结论。');
   });
 
@@ -198,7 +198,7 @@ describe('notificationSpeechText：完整回复朗读文本', () => {
   });
 
   test('空正文返回空串', () => {
-    assert.equal(notificationSpeechText('  \\n  '), '');
+    assert.equal(notificationSpeechText('  \n  '), '');
   });
 });
 
