@@ -26,11 +26,15 @@ export type GameControlStatus =
 const MAX_LEASE_MS = 30 * 60 * 1000;
 
 export class GameControlLease {
-  #status: GameControlStatus = { state: 'idle' };
+  declare private currentStatus: GameControlStatus;
+
+  constructor() {
+    this.currentStatus = { state: 'idle' };
+  }
 
   get status(): GameControlStatus {
     this.expireIfNeeded(Date.now());
-    return this.#status;
+    return this.currentStatus;
   }
 
   /** Called only by the trusted local approval UI, never by a remote model request. */
@@ -60,7 +64,7 @@ export class GameControlLease {
       approvedAt: now,
       expiresAt: now + input.durationMs,
     });
-    this.#status = { state: 'active', grant };
+    this.currentStatus = { state: 'active', grant };
     return grant;
   }
 
@@ -72,8 +76,8 @@ export class GameControlLease {
     now?: number;
   }): GameControlGrant {
     this.expireIfNeeded(input.now ?? Date.now());
-    if (this.#status.state !== 'active') throw new Error('control-not-active');
-    const grant = this.#status.grant;
+    if (this.currentStatus.state !== 'active') throw new Error('control-not-active');
+    const grant = this.currentStatus.grant;
     if (grant.sessionId !== input.sessionId) throw new Error('session-mismatch');
     if (grant.windowId !== input.windowId) {
       this.revoke('window-changed');
@@ -86,12 +90,12 @@ export class GameControlLease {
   }
 
   revoke(reason: 'user-stop' | 'disconnect' | 'window-changed' = 'user-stop'): void {
-    this.#status = { state: 'revoked', reason };
+    this.currentStatus = { state: 'revoked', reason };
   }
 
   private expireIfNeeded(now: number): void {
-    if (this.#status.state === 'active' && now >= this.#status.grant.expiresAt) {
-      this.#status = { state: 'revoked', reason: 'expired' };
+    if (this.currentStatus.state === 'active' && now >= this.currentStatus.grant.expiresAt) {
+      this.currentStatus = { state: 'revoked', reason: 'expired' };
     }
   }
 }
