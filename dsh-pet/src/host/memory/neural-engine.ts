@@ -45,7 +45,16 @@ const MAX_CONTENT = 1200;
 const TOKEN = /[\p{L}\p{N}]{2,}/gu;
 
 function tokens(value: string): Set<string> {
-  return new Set((value.toLocaleLowerCase().match(TOKEN) ?? []).filter((x) => x.length > 1));
+  const chunks = value.toLocaleLowerCase().match(/[\\p{Script=Han}]+|[\\p{L}\\p{N}]+/gu) ?? [];
+  const result = new Set<string>();
+  for (const chunk of chunks) {
+    if (/^\\p{Script=Han}+$/u.test(chunk)) {
+      const chars = Array.from(chunk);
+      if (chars.length === 1) result.add(chars[0]!);
+      for (let i = 0; i < chars.length - 1; i++) result.add(chars[i]! + chars[i + 1]!);
+    } else if (chunk.length > 1) result.add(chunk);
+  }
+  return result;
 }
 
 function stableId(scope: MemoryScope, petId: string | undefined, content: string): string {
@@ -104,8 +113,14 @@ export class BigFishNeuralMemory {
   }
 
   private async read(): Promise<MemoryGraph> {
-    try { return safeGraph(JSON.parse(await readFile(this.path, 'utf8'))); }
-    catch { return { ...EMPTY, nodes: [], edges: [] }; }
+    let raw: string;
+    try { raw = await readFile(this.path, 'utf8'); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ...EMPTY, nodes: [], edges: [] };
+      throw error;
+    }
+    // Corruption must fail closed; never silently replace an unreadable graph with an empty one.
+    return safeGraph(JSON.parse(raw));
   }
 
   private async write(graph: MemoryGraph): Promise<void> {
