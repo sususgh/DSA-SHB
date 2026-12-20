@@ -4,7 +4,7 @@ SHB is an independently maintained desktop-pet plugin for DeepSeek Harness (DSH)
 
 - **Source repository:** https://github.com/sususgh/DSA-SHB
 - **npm package:** `@sususgh/shb`
-- **Current package version:** `0.4.16`
+- **Current package version:** `0.4.17`
 - **DSH plugin entry:** `lib/index.js`
 - **Browser client entry:** `./client`
 
