@@ -199,12 +199,12 @@
       panel.appendChild(make('div', 'bf-section', '视觉神经 · 画面理解'));
       const screenActions = make('div', 'bf-actions');
       const captureButton = button('分析当前屏幕', 'bf-primary');
-      const refreshWindows = button('刷新游戏窗口');
+      const refreshWindows = button('刷新游戏 / 桌面窗口');
       screenActions.append(captureButton, refreshWindows);
       panel.appendChild(screenActions);
       const gameSelect = make('select');
       gameSelect.setAttribute('aria-label', '选择要观察的游戏窗口');
-      gameSelect.appendChild(makeOption('先刷新并选择游戏窗口', ''));
+      gameSelect.appendChild(makeOption('刷新后选择游戏窗口或整个桌面', ''));
       panel.appendChild(gameSelect);
       const gameActions = make('div', 'bf-actions');
       const startGame = button('开始观察');
@@ -517,14 +517,14 @@
       refreshWindows.addEventListener('click', async () => {
         try {
           const windows = await window.petBridge.listGameWindows();
-          gameSelect.replaceChildren(makeOption('选择游戏窗口…', ''));
+          gameSelect.replaceChildren(makeOption('选择游戏窗口 / 桌面屏幕…', ''));
           for (const item of windows) {
             if (!item.thumbnailAvailable) continue;
-            gameSelect.appendChild(makeOption(item.name || item.id, item.id));
+            gameSelect.appendChild(makeOption((item.kind === 'screen' ? '桌面屏幕 · ' : '窗口 · ') + (item.name || item.id), item.id));
           }
           gameState.textContent = windows.length
-            ? '找到 ' + windows.length + ' 个窗口。请选择一个游戏。'
-            : '没有找到可观察窗口。';
+            ? '找到 ' + windows.length + ' 个可观察来源（游戏窗口、浏览器窗口或桌面屏幕）。请选择一个。'
+            : '没有找到可观察窗口或桌面屏幕来源。';
         } catch (error) {
           gameState.textContent = '无法读取窗口列表：' + String((error && error.message) || error);
         }
