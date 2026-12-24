@@ -1,4 +1,4 @@
-# 安装（dsh-pet）
+# 安装 SHB（BigFish DSH Plugin）
 
 > 返回 [README](README.md)
 
@@ -21,7 +21,7 @@ dsh --version   # 验证 dsh 命令可用
 
 ## 方式一：应用内「插件管理」（桌面应用）
 
-直接打开应用内「插件管理」页，在安装框里填 `dsh-pet`，不用开终端。需要在终端里操作插件时，用桌面应用自带的那份 CLI。
+直接打开应用内「插件管理」页，在安装框里填 `@sususgh/shb`，不用开终端。需要在终端里操作插件时，用桌面应用自带的那份 CLI。
 
 ## 方式二：命令行（`dsh web` 与桌面应用）
 
@@ -34,10 +34,10 @@ dsh --version   # 验证 dsh 命令可用
 
 ```sh
 # dsh web
-dsh plugin --profile web add dsh-pet
+dsh plugin --profile web add @sususgh/shb
 
 # 桌面应用（Electron 版）
-dsh plugin --profile desktop add dsh-pet
+dsh plugin --profile desktop add @sususgh/shb
 ```
 
 > **兼容性**：本插件当前在 dsh **`0.2.2-rc.5`** 下开发并测试（`dsh --version` 可查看你的版本）。建议使用相同版本；其他版本如遇问题欢迎反馈。
@@ -48,8 +48,8 @@ dsh plugin --profile desktop add dsh-pet
 
 ```sh
 # ① clone 本仓库，进入插件目录
-git clone https://github.com/PC2005-cloud/dsh-pet.git
-cd dsh-pet/dsh-pet
+git clone https://github.com/sususgh/DSA-SHB.git
+cd DSA-SHB/dsh-pet
 
 # ② 安装依赖
 npm install
@@ -59,7 +59,7 @@ npm run build       # 必须手动跑一次（克隆后 npm install 不再自动
 
 # ④ 安装到 DSH（file: 指向**插件目录**——上面 cd 进去的那一层，用构建好的 lib）
 #    --profile 填实际在用的那个：dsh web → web；桌面应用 → desktop
-dsh plugin --profile web add file:D:/path/to/dsh-pet/dsh-pet
+dsh plugin --profile web add file:D:/path/to/DSA-SHB/dsh-pet
 ```
 
 > 注：`npm run build`（即 `scripts/prepare.js`）才产出**完整可安装**的 lib——除 tsdown 构建外还构建桌面共享核心（`shared-core.js`）、生成类型声明并收敛发布 `files` 清单；裸 `tsdown` 构建会缺桌面运行时与类型。发布与打包（`npm publish` / `npm pack`）时由 `prepack` 自动调用它，克隆仓库后需手动跑一次。
@@ -70,7 +70,7 @@ dsh plugin --profile web add file:D:/path/to/dsh-pet/dsh-pet
 
 ### 直接运行（Release 绿色版）
 
-到 [Releases](https://github.com/PC2005-cloud/dsh-pet/releases) 页面挑一个版本，按平台下载对应资产（固定名）。
+到 [Releases](https://github.com/sususgh/DSA-SHB/releases) 页面挑一个版本，按平台下载对应资产（固定名）。
 
 **Windows x64**：下载 `dsh-pet-win-x64.zip` → 解压到任意目录（例如 `D:\dsh-pet`）→ 双击目录里的 `dsh-pet.exe`。
 
@@ -89,10 +89,10 @@ dsh plugin --profile web add file:D:/path/to/dsh-pet/dsh-pet
 需要 Node.js，跨平台通用：
 
 ```sh
-npm install -g dsh-pet        # 必须 npm 装；dsh plugin add 会装进 profile，bin 不在 PATH 上
-dsh-pet-standalone            # http://127.0.0.1:3080/dsh-pet-7340/（端口占用则顺延）
-dsh-pet-standalone --check    # 只体检，不启动
-dsh-pet-standalone --port 3100
+npm install -g @sususgh/shb   # 安装 SHB；standalone 命令由本包提供
+shb-standalone                # 启动 SHB 独立模式
+shb-standalone --check    # 只体检，不启动
+shb-standalone --port 3100
 ```
 
 `Ctrl+C` 或 `POST /shutdown` 退出。
@@ -102,7 +102,7 @@ dsh-pet-standalone --port 3100
 ```sh
 npm install
 npm run build          # 完整 lib：tsdown + 桌面共享核心 + 类型声明
-npm run standalone     # Node 形态启动，等同 dsh-pet-standalone
+npm run standalone     # Node 形态启动，等同 shb-standalone
 ```
 
 ### 打包成绿色包（Windows / Linux）
