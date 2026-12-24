@@ -22,12 +22,15 @@ describe('game observer', () => {
       desktopCapturer: {
         getSources: async (options) => {
           request = options;
-          return [fakeSource()];
+          return [fakeSource(), fakeSource('screen:1', 'Display 1')];
         },
       },
     });
-    assert.deepEqual(await observer.listWindows(), [{ id: 'window:1', name: 'Test Game', thumbnailAvailable: true }]);
-    assert.deepEqual(request.types, ['window']);
+    assert.deepEqual(await observer.listWindows(), [
+      { id: 'window:1', kind: 'window', name: 'Test Game', thumbnailAvailable: true },
+      { id: 'screen:1', kind: 'screen', name: 'Display 1', thumbnailAvailable: true },
+    ]);
+    assert.deepEqual(request.types, ['window', 'screen']);
   });
 
   test('captures only an explicitly selected window and emits transient frames', async () => {
@@ -35,7 +38,12 @@ describe('game observer', () => {
     let callback;
     const observer = createGameObserver({
       platform: 'win32',
-      desktopCapturer: { getSources: async () => [fakeSource(), fakeSource('window:2', 'Other')] },
+      desktopCapturer: {
+        getSources: async (options) => {
+          assert.deepEqual(options.types, ['window', 'screen']);
+          return [fakeSource(), fakeSource('window:2', 'Other'), fakeSource('screen:1', 'Display 1')];
+        },
+      },
       onFrame: (frame) => frames.push(frame),
       setTimer: (fn) => {
         callback = fn;

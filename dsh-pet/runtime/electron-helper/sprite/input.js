@@ -245,6 +245,9 @@ Object.assign(PetSprite.prototype, {
       this.menuOpen ||
       this.chatOpen ||
       this.todoOpen ||
+      // BigFish 控制台位于宠物窗口内部；即使光标离开宠物本体，面板也必须保持可交互。
+      // 否则主进程的指针轮询会在面板打开后重新启用 click-through，导致所有按钮（包括关闭）失效。
+      this.bigFishPanelOpen ||
       this.balanceClickable() ||
       this.workClickable() ||
       this.whisperClickable()
