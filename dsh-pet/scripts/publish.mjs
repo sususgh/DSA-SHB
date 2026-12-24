@@ -97,5 +97,25 @@ if (dryRun) console.log('[publish] 模式:     --dry-run（不会真正上传）
 // check:openapi，输出很长，所以 stdio 直接继承给终端。
 const args = ['publish', '--registry', REGISTRY, '--access', 'public', '--tag', 'latest'];
 if (dryRun) args.push('--dry-run');
-const child = spawn(npmCommand, args, { cwd: root, stdio: 'inherit' });
-child.on('exit', (code) => process.exit(code ?? 0));
+// npm can accept an upload for processing and return E409 on a retry while that
+// exact version is still staged. Preserve the logs, but treat that specific
+// immutable-version response as "submitted; continue registry verification".
+const child = spawn(npmCommand, args, { cwd: root, stdio: ['inherit', 'pipe', 'pipe'] });
+let publishOutput = '';
+for (const stream of [child.stdout, child.stderr]) {
+  stream?.on('data', (chunk) => {
+    const value = chunk.toString();
+    publishOutput += value;
+    (stream === child.stdout ? process.stdout : process.stderr).write(chunk);
+  });
+}
+child.on('exit', (code) => {
+  if (
+    code !== 0 &&
+    /previously staged version|E409|EPUBLISHCONFLICT/i.test(publishOutput)
+  ) {
+    console.log('[publish] This version is already submitted to npm processing; continue with registry verification.');
+    process.exit(0);
+  }
+  process.exit(code ?? 0);
+});
