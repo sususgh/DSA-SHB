@@ -520,7 +520,12 @@
           gameSelect.replaceChildren(makeOption('选择游戏窗口 / 桌面屏幕…', ''));
           for (const item of windows) {
             if (!item.thumbnailAvailable) continue;
-            gameSelect.appendChild(makeOption((item.kind === 'screen' ? '桌面屏幕 · ' : '窗口 · ') + (item.name || item.id), item.id));
+            gameSelect.appendChild(
+              makeOption(
+                (item.kind === 'screen' ? '桌面屏幕 · ' : '窗口 · ') + (item.name || item.id),
+                item.id,
+              ),
+            );
           }
           gameState.textContent = windows.length
             ? '找到 ' + windows.length + ' 个可观察来源（游戏窗口、浏览器窗口或桌面屏幕）。请选择一个。'
