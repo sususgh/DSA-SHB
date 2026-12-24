@@ -2,6 +2,12 @@ name: publish-shb-plugin
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "dsh-pet/package.json"
+      - "openapi.yaml"
 
 permissions:
   contents: read
