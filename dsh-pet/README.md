@@ -4,9 +4,15 @@ SHB is an independently maintained desktop-pet plugin for DeepSeek Harness (DSH)
 
 - **Source repository:** https://github.com/sususgh/DSA-SHB
 - **npm package:** `@sususgh/shb`
-- **Current package version:** `0.4.17`
+- **Current package version:** `0.4.20`
 - **DSH plugin entry:** `lib/index.js`
 - **Browser client entry:** `./client`
+
+## Latest fixes (0.4.20)
+
+- Fixed BigFish 2.0 control-panel mouse click-through so the panel remains interactive while open, including its close control.
+- Added desktop-screen sources alongside application windows for explicit visual observation.
+- Added coverage for desktop-screen observation source discovery.
 
 ## What SHB adds
 
