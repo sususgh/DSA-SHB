@@ -1,22 +1,14 @@
-# DSA 🐾
-
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-pet"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-pet?label=npm&color=blue"></a>
-  <a href="https://www.npmjs.com/package/dsh-pet"><img alt="npm monthly downloads" src="https://img.shields.io/npm/dm/dsh-pet?label=%E6%9C%88%E4%B8%8B%E8%BD%BD&color=brightgreen"></a>
-  <a href="https://www.npmjs.com/package/dsh-pet"><img alt="total downloads" src="https://img.shields.io/npm/dt/dsh-pet?label=%E6%80%BB%E4%B8%8B%E8%BD%BD&color=success"></a>
-  <a href="https://github.com/PC2005-cloud/dsh-pet/releases"><img alt="release downloads" src="https://img.shields.io/github/downloads/PC2005-cloud/dsh-pet/total?label=Release%20%E4%B8%8B%E8%BD%BD&color=5C6BC0"></a>
-  <a href="https://github.com/PC2005-cloud/dsh-pet"><img alt="stars" src="https://img.shields.io/github/stars/PC2005-cloud/dsh-pet?style=social"></a>
-  <a href="https://github.com/PC2005-cloud/dsh-pet/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/github/license/PC2005-cloud/dsh-pet?color=orange"></a>
-  <a href="https://awesome-dsh-plugin.com"><img alt="awesome dsh plugin" src="https://awesome-dsh-plugin.com/badge.svg"></a>
-  <a href="https://github.com/PC2005-cloud/dsh-pet"><img alt="repo size" src="https://img.shields.io/github/repo-size/PC2005-cloud/dsh-pet"></a>
-  <a href="https://github.com/PC2005-cloud/dsh-pet/issues"><img alt="issues" src="https://img.shields.io/github/issues/PC2005-cloud/dsh-pet"></a>
-  <img alt="platform" src="https://img.shields.io/badge/platform-DeepSeek%20Harness%20Web-8A2BE2">
-  <img alt="assets" src="https://img.shields.io/badge/assets-dynamic%20animations-ff69b4">
-  <a href="https://atomgit.com/PC2005-cloud/dsh-pet"><img alt="AtomGit" src="https://img.shields.io/badge/AtomGit-%E9%95%9C%E5%83%8F%E5%90%8C%E6%AD%A5-4B8BBE"></a>
-  <a href="https://pet.lxpavilion.top"><img alt="数据看板" src="https://img.shields.io/badge/%E6%95%B0%E6%8D%AE%E7%9C%8B%E6%9D%BF-pet.lxpavilion.top-4C8DF6"></a>
+  <a href="https://www.npmjs.com/package/@sususgh/shb"><img alt="npm version" src="https://img.shields.io/npm/v/%40sususgh%2Fshb?label=npm&color=blue"></a>
+  <a href="https://www.npmjs.com/package/@sususgh/shb"><img alt="npm downloads" src="https://img.shields.io/npm/dw/%40sususgh%2Fshb?label=weekly%20downloads&color=brightgreen"></a>
+  <a href="https://github.com/sususgh/DSA-SHB"><img alt="repository" src="https://img.shields.io/badge/GitHub-sususgh%2FDSA--SHB-181717?logo=github"></a>
+  <a href="https://github.com/sususgh/DSA-SHB/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/github/license/sususgh/DSA-SHB?color=orange"></a>
+  <a href="https://github.com/sususgh/DSA-SHB/issues"><img alt="issues" src="https://img.shields.io/github/issues/sususgh/DSA-SHB"></a>
+  <img alt="platform" src="https://img.shields.io/badge/platform-DeepSeek%20Harness-8A2BE2">
+  <img alt="project" src="https://img.shields.io/badge/project-SHB%20%7C%20BigFish-ff69b4">
 </p>
 
-DSA 是面向 DeepSeek Harness（DSH）的桌面宠物项目，提供浏览器宠物、桌面透明悬浮窗与独立运行模式。支持丰富动画、交互物理、多宠物管理、语音对话、状态联动与自定义宠物包。项目由 sususgh 独立维护和持续开发，基于上游开源项目进行分支改进；上游版权与 MIT 许可证声明继续保留。
+**SHB（BigFish DSH Plugin）** 是面向 DeepSeek Harness（DSH）的桌面宠物插件，提供浏览器宠物、桌面透明悬浮窗与独立运行模式。支持丰富动画、交互物理、多宠物管理、语音对话、状态联动与自定义宠物包。项目由 `sususgh` 独立维护，插件正式名称与 npm 包名为 **SHB / `@sususgh/shb`**。本仓库保留上游项目的版权、许可证及第三方素材声明。
 
 这不是一个普通插件，而是**完整的三件套项目**：
 
@@ -33,10 +25,10 @@ AI 生成动画的配方     源视频 → 透明动画的管线    运行在 DS
 
 两种装法，任选一种：
 
-- **图形化（桌面应用内）**：打开「插件管理」页，在安装框里填 `dsh-pet`，不用开终端。
-- **命令行**：`dsh plugin --profile <profile> add dsh-pet`，`<profile>` 按你在用的界面填——`dsh web` 填 `web`，桌面应用（Electron 版）填 `desktop`。
+- **图形化（桌面应用内）**：打开「插件管理」页，在安装框里填 `@sususgh/shb`，不用开终端。
+- **命令行**：`dsh plugin --profile <profile> add @sususgh/shb`，`<profile>` 按你在用的界面填——`dsh web` 填 `web`，桌面应用（Electron 版）填 `desktop`。
 
-**不想装 DSH？** Release 里提供两个绿色包，解压即用、不依赖 DSH 环境：Windows x64 的 `dsh-pet-win-x64.zip`（双击 `dsh-pet.exe`），Linux x64 的 `dsh-pet-linux-x64.tar.gz`（`tar -xzf` 解开后双击目录里的 `dsh-pet.desktop`，或在终端跑 `./dsh-pet.sh`）。
+**不想装 DSH？** 本仓库 Releases 里提供两个绿色包，解压即用、不依赖 DSH 环境：Windows x64 的 `dsh-pet-win-x64.zip`（双击 `dsh-pet.exe`），Linux x64 的 `dsh-pet-linux-x64.tar.gz`（`tar -xzf` 解开后双击目录里的 `dsh-pet.desktop`，或在终端跑 `./dsh-pet.sh`）。
 
 装完**重开 DSH**（`dsh web` 用户则重启 `dsh web`）才生效——运行中的进程持有内存里的旧插件。宠物默认落在界面右上角。
 
@@ -65,7 +57,7 @@ AI 生成动画的配方     源视频 → 透明动画的管线    运行在 DS
 
 各项能力的详细说明见 **[FEATURES.md](FEATURES.md)**；配置（大小 / 位置 / 多开 / 物理 / 模型 / 人设 / 宠物种类）见 **[CONFIG.md](CONFIG.md)**。
 
-## 🔌 对外接口（供其他插件调用）
+## 🔌 SHB 对外接口（供其他插件调用）
 
 桌宠不只自己玩，也**对外开放两条调用通道**，让别的插件或脚本能驱动它、读它的状态。
 
