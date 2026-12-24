@@ -59,7 +59,7 @@ function createGameObserver({
     inFlightGeneration = expectedGeneration;
     try {
       const sources = await desktopCapturer.getSources({
-        types: ['window'],
+        types: ['window', 'screen'],
         thumbnailSize: { width: MAX_FRAME_EDGE, height: MAX_FRAME_EDGE },
         fetchWindowIcons: false,
       });
