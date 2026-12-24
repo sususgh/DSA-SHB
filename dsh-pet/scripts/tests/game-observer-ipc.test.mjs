@@ -81,6 +81,7 @@ test('game observer IPC lists only sanitized window metadata', async () => {
   assert.deepEqual(windows, [
     {
       id: 'window:7:0',
+      kind: 'window',
       name: 'Test Game',
       thumbnailAvailable: true,
     },
