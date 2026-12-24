@@ -1,3 +1,5 @@
+# SHB — BigFish DSH Plugin 🐟
+
 <p align="center">
   <a href="https://www.npmjs.com/package/@sususgh/shb"><img alt="npm version" src="https://img.shields.io/npm/v/%40sususgh%2Fshb?label=npm&color=blue"></a>
   <a href="https://www.npmjs.com/package/@sususgh/shb"><img alt="npm downloads" src="https://img.shields.io/npm/dw/%40sususgh%2Fshb?label=weekly%20downloads&color=brightgreen"></a>
