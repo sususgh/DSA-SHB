@@ -41,7 +41,7 @@ after(async () => {
   await server?.close();
   if (previousHome === undefined) delete process.env.DSH_HOME;
   else process.env.DSH_HOME = previousHome;
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 async function put(body: string, query = '') {
@@ -80,7 +80,7 @@ test('config save errors: corrupt-file confirmation still prevents an overwrite'
 
 test('config save errors: an I/O failure is 200 + generate-error with details only in the server log', async (t) => {
   mkdirSync(file);
-  t.after(() => rmSync(file, { recursive: true, force: true }));
+  t.after(() => rmSync(file, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const result = await put(JSON.stringify({ pets: [pet] }), '?force=1');
   assert.equal(result.status, 200);
   assert.equal(result.body.reason, 'generate-error');
