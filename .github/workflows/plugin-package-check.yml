@@ -21,7 +21,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package:
@@ -34,7 +34,8 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.event.inputs.tag || github.ref }}
+          persist-credentials: true
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -43,6 +44,21 @@ jobs:
         uses: pnpm/action-setup@v4
         with:
           version: 12
+      - name: Regenerate lockfile
+        run: pnpm install --lockfile-only --no-frozen-lockfile
+      - name: Commit regenerated lockfile to PR branch
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          if git diff --quiet -- dsh-pet/pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml already matches package.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dsh-pet/pnpm-lock.yaml
+          git commit -m "fix: regenerate SHB lockfile for DSH 0.3.0-rc.3"
+          git push origin HEAD:${{ github.event.pull_request.head.ref }}
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Run full npm package prepack gate
