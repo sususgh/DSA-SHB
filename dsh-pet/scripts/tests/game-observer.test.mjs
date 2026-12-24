@@ -38,10 +38,12 @@ describe('game observer', () => {
     let callback;
     const observer = createGameObserver({
       platform: 'win32',
-      desktopCapturer: { getSources: async (options) => {
-        assert.deepEqual(options.types, ['window', 'screen']);
-        return [fakeSource(), fakeSource('window:2', 'Other'), fakeSource('screen:1', 'Display 1')];
-      } },
+      desktopCapturer: {
+        getSources: async (options) => {
+          assert.deepEqual(options.types, ['window', 'screen']);
+          return [fakeSource(), fakeSource('window:2', 'Other'), fakeSource('screen:1', 'Display 1')];
+        },
+      },
       onFrame: (frame) => frames.push(frame),
       setTimer: (fn) => {
         callback = fn;
