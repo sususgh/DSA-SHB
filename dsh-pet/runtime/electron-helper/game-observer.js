@@ -42,12 +42,13 @@ function createGameObserver({
   async function listWindows() {
     if (platform !== 'win32') throw new Error('game-observer-windows-only');
     const sources = await desktopCapturer.getSources({
-      types: ['window'],
+      types: ['window', 'screen'],
       thumbnailSize: { width: MAX_FRAME_EDGE, height: MAX_FRAME_EDGE },
       fetchWindowIcons: false,
     });
     return sources.map((source) => ({
       id: source.id,
+      kind: String(source.id || '').startsWith('screen:') ? 'screen' : 'window',
       name: String(source.name || '').slice(0, 160),
       thumbnailAvailable: Boolean(source.thumbnail && !source.thumbnail.isEmpty()),
     }));
