@@ -501,6 +501,7 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
           audioState.textContent = '系统声音权限已撤销，采集已停止。';
@@ -593,6 +594,58 @@
       });
       startMic.addEventListener('click', () => void this.startHearChat());
       stopMic.addEventListener('click', () => this.stopHearChat());
+
+      const refreshSystemAudioSources = async () => {
+        try {
+          const sources = await window.petBridge.listBigFishAudioSources();
+          audioSourceSelect.replaceChildren(makeOption('选择显示器音频源…', ''));
+          for (const source of sources) {
+            audioSourceSelect.appendChild(makeOption(source.name || source.id, source.id));
+          }
+          audioState.textContent = sources.length
+            ? '找到 ' + sources.length + ' 个显示器音频源。选择一个后可手动采集 5 秒。'
+            : '没有找到可用显示器音频源。';
+        } catch (error) {
+          audioState.textContent = '刷新音频源失败：' + String((error && error.message) || error);
+        }
+        captureAudio.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !audioSourceSelect.value;
+      };
+      refreshAudioSources.addEventListener('click', () => void refreshSystemAudioSources());
+      audioSourceSelect.addEventListener('change', () => {
+        captureAudio.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !audioSourceSelect.value;
+      });
+      captureAudio.addEventListener('click', async () => {
+        if (!audioSourceSelect.value) {
+          audioState.textContent = '请先选择一个显示器音频源。';
+          return;
+        }
+        captureAudio.disabled = true;
+        audioState.textContent = '正在采集 5 秒系统声音并调用 DSH 语音识别…';
+        try {
+          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+          audioTranscript.value = transcript;
+          audioState.textContent = transcript.trim() ? '识别完成。音频片段未写入长期记忆。' : '识别完成，但没有检测到清晰语音。';
+        } catch (error) {
+          audioState.textContent = '系统声音识别失败：' + String((error && error.message) || error);
+        } finally {
+          captureAudio.disabled = !audioSourceSelect.value;
+          identifyMusicClues.disabled = !audioSourceSelect.value;
+        }
+      });
+      copyAudioTranscript.addEventListener('click', async () => {
+        if (!audioTranscript.value.trim()) {
+          audioState.textContent = '当前没有可复制的识别文字。';
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(audioTranscript.value);
+          audioState.textContent = '识别文字已复制。';
+        } catch (error) {
+          audioState.textContent = '复制失败：' + String((error && error.message) || error);
+        }
+      });
 
       identifyMusicClues.addEventListener('click', async () => {
         if (!audioSourceSelect.value) {
