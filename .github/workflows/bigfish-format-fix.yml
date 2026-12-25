@@ -6,6 +6,7 @@ on:
       - feature/bigfish-music-audio
     paths:
       - '.github/workflows/bigfish-format-fix.yml'
+      - 'openapi.yaml'
 
 permissions:
   contents: write
