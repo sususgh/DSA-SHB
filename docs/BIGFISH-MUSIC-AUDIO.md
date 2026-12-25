@@ -10,6 +10,16 @@ The BigFish 2.0 console now has a music workflow that reuses the existing deskto
 - A separate action sends an original-song brief into the active DSH native conversation, requesting new lyrics, song structure, BPM, key, chord progression, and a melody sketch.
 - Neither action claims to perform audio fingerprint matching or generate a sung audio file.
 
+## Native-API learning and persistent local memory
+
+The BigFish console also provides an explicit **Learn and remember** workflow:
+
+- The learning request is sent through the currently active DSH native Agent session (`createUserMessage()` + `agent.followup()`), reusing the DSH-selected model, API credentials, tools, and conversation. It does not create a second model API client, API key, chat service, or chat history.
+- The submitted source text is split into bounded chunks and persisted on the host in the existing `bigfish-neural-memory.json` file under the plugin user-data directory. It survives plugin restarts and is visible in the Neural Memory panel.
+- The newest eight verified local memory entries are included as context when BigFish sends a later message to the active DSH session.
+- This is durable local memory, not fine-tuning or changing model weights. Each new learning request adds durable memory; no unattended internet crawler is implied. Automatic daily research still requires the user to define subjects and trusted source scope.
+- Current UI input is text-based (up to 8,000 characters per request). Raw audio/video and arbitrary files are not silently stored as long-term memory.
+
 ## DSH native conversation bridge
 
 The BigFish console now uses the host's active DSH Agent rather than its standalone pet-chat history for this path:
