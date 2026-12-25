@@ -218,7 +218,8 @@ export function apply(ctx: any): void {
   skillLearningWorker = new AutonomousSkillLearningWorker({
     memory: neuralMemory,
     sendToActiveSession: (text) => sendToActiveSession(text),
-    getActiveSessionId: () => activeBigFishSessionId,
+    getActiveSessionId: () =>
+      activeBigFishSessionId && ctx.agents.get(activeBigFishSessionId) ? activeBigFishSessionId : undefined,
   });
   ctx.effect(
     () => () => skillLearningWorker?.stop(),
