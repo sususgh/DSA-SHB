@@ -54,7 +54,7 @@ export class AutonomousSkillLearningWorker {
     this.sequence = 0;
   }
 
-  setConsent(enabled: boolean): AutonomousSkillLearningState {
+  setConsent(enabled: boolean, computerControlConfirmed = false): AutonomousSkillLearningState {
     if (typeof enabled !== 'boolean') throw new Error('invalid-skill-learning-consent');
     if (!enabled) {
       this.leaseUntil = 0;
@@ -63,6 +63,7 @@ export class AutonomousSkillLearningWorker {
       this.clearTimer();
       return this.getState();
     }
+    if (!computerControlConfirmed) throw new Error('computer-control-confirmation-required');
     if (!this.getActiveSessionId()) throw new Error('active-dsh-session-required');
     this.leaseUntil = this.now() + LEASE_MS;
     if (!this.pendingSessionId && this.nextRunAt === 0) this.nextRunAt = this.now();
@@ -192,6 +193,13 @@ export class AutonomousSkillLearningWorker {
     this.pendingMessageId = sent.messageId;
     this.learnedToday += 1;
     this.nextRunAt = this.now() + LEARNING_INTERVAL_MS;
-    this.schedule(LEARNING_INTERVAL_MS);
+    this.timer = setTimeout(() => {
+      if (this.pendingSessionId === sent.sessionId) {
+        this.pendingSessionId = undefined;
+        this.pendingMessageId = undefined;
+        this.schedule(LEARNING_INTERVAL_MS);
+      }
+    }, 5 * 60_000);
+    this.timer.unref?.();
   }
 }
