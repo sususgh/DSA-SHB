@@ -46,6 +46,7 @@ import { join } from 'node:path';
 import { GameLearningStore } from './game-agent/game-learning.ts';
 import { NeuralMemoryStore } from './game-agent/neural-memory-store.ts';
 import { GameEventLearningWorker } from './game-agent/learning-worker.ts';
+import { AutonomousSkillLearningWorker } from './game-agent/autonomous-skill-learning.ts';
 import type { PetRouteDeps } from './routes/types.ts';
 
 /** 插件行 id（与 cordis.patch.yml 一致） */
@@ -115,6 +116,7 @@ export function apply(ctx: any): void {
   // 大肥鱼的文本输入直接进入最近一条由用户发起的 DSH 原生会话。
   // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
   let activeBigFishSessionId: string | undefined;
+  let skillLearningWorker: AutonomousSkillLearningWorker | undefined;
   let bigFishEventCursor = 0;
   const bigFishEventBuffer: Array<{
     id: number;
@@ -166,6 +168,7 @@ export function apply(ctx: any): void {
         .map((block) => block.text)
         .join('');
       appendBigFishEvent(role, text);
+      if (role === 'assistant') skillLearningWorker?.observeAssistantMessage(sessionId, text);
     });
     return () => {
       dispose();
@@ -211,6 +214,16 @@ export function apply(ctx: any): void {
     agent.followup(message);
     return { ok: true as const, sessionId, messageId: message.id };
   };
+
+  skillLearningWorker = new AutonomousSkillLearningWorker({
+    memory: neuralMemory,
+    sendToActiveSession: (text) => sendToActiveSession(text),
+    getActiveSessionId: () => activeBigFishSessionId,
+  });
+  ctx.effect(
+    () => () => skillLearningWorker?.stop(),
+    'dsh-pet: BigFish autonomous skill learning lifecycle',
+  );
 
   const balancePoll = createBalancePoll({ ctx, configPaths, getActivePetId, log, state, standaloneAiBalance });
   const { effectivePetList, balancePeriodSec, whisperPeriodSec, refreshBalance, resolveActivePetId, petDisplayName } =
@@ -308,6 +321,7 @@ export function apply(ctx: any): void {
     gameLearning,
     neuralMemory,
     learningWorker,
+    skillLearning: skillLearningWorker,
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。
