@@ -69,6 +69,36 @@ describe('handleBigFishRoutes', () => {
     assert.equal(result.obj.messageId, 'message-1');
   });
 
+  test('stores a screenshot attachment and forwards it with the same DSH message', async () => {
+    const imageRef = {
+      attachmentId: 'sha256:' + 'a'.repeat(64),
+      mediaType: 'image/png',
+      bytes: 3,
+      width: 1,
+      height: 1,
+    };
+    let receivedImage: unknown;
+    let receivedText = '';
+    const dependencies = deps({
+      optionalService: () => ({
+        saveImages: async () => [imageRef],
+      }),
+      sendToActiveSession: async (text: string, image?: unknown) => {
+        receivedText = text;
+        receivedImage = image;
+        return { ok: true as const, sessionId: 'session-current', messageId: 'message-image' };
+      },
+    });
+    const body = JSON.stringify({
+      text: '请分析这张截图',
+      attachment: { mediaType: 'image/png', data: Buffer.from('abc').toString('base64') },
+    });
+    const result = json(await call('POST', 'bigfish/chat', body, '', dependencies));
+    assert.equal(result.obj.ok, true);
+    assert.equal(receivedText, '请分析这张截图');
+    assert.deepEqual(receivedImage, imageRef);
+  });
+
   test('rejects empty text and malformed JSON', async () => {
     const empty = json(await call('POST', 'bigfish/chat', JSON.stringify({ text: '  ' })));
     assert.equal(empty.obj.ok, false);
