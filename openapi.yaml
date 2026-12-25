@@ -3822,6 +3822,123 @@ paths:
         "413":
           description: 请求体超过 32 KiB
 
+
+  /dsh-pet-7340/bigfish/chat:
+    post:
+      tags: [Action]
+      operationId: sendBigFishMessageToActiveDshSession
+      summary: 将大肥鱼消息发送到当前 DSH 原生会话
+      description: |
+        将大肥鱼桌面端的文本和可选图片附件发送到最近一条已由用户在 DSH 原生聊天中发起的会话。
+        不创建第二份聊天历史，不切换模型，也不另行配置模型密钥。若尚未观察到活动会话，返回
+        `ok: false`，调用方应先让用户在 DSH 原生聊天中发送一条消息。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+                  description: 发送到当前 DSH 原生会话的文本。
+                attachment:
+                  type: object
+                  additionalProperties: false
+                  required: [mediaType, data]
+                  properties:
+                    mediaType:
+                      type: string
+                      enum: [image/png, image/jpeg, image/webp, image/gif]
+                    data:
+                      type: string
+                      contentEncoding: base64
+                      description: 图片文件的 base64 内容。
+      responses:
+        "200":
+          description: |
+            成功时返回 sessionId 和 messageId；业务失败也使用 HTTP 200，并以 ok=false 区分。
+            业务失败包括消息为空/过长、图片不合法或过大、附件服务不可用、当前没有活动会话及投递失败。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  sessionId:
+                    type: string
+                    description: 成功投递时使用的 DSH 会话 id。
+                  messageId:
+                    type: string
+                    description: DSH 原生会话中的用户消息 id。
+                  reason:
+                    type: string
+                    description: 业务失败原因，仅失败时出现。
+                  message:
+                    type: string
+                    description: 业务失败说明，仅失败时出现。
+        "400":
+          description: 请求体不是合法 JSON。
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/bigfish/events:
+    get:
+      tags: [Action]
+      operationId: getBigFishNativeSessionEvents
+      summary: 读取大肥鱼同步的 DSH 原生会话事件
+      description: |
+        读取当前活动 DSH 原生会话中已提交的用户/助手文本事件。事件只保存在有界内存缓冲区，
+        不建立第二份持久化聊天记录；插件卸载后清空。使用 after 游标增量读取。
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: 只返回 id 大于该值的事件；缺省为 0。
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: 事件列表；after 非法时返回 ok=false 的业务失败实体。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, role, text, time]
+                      properties:
+                        id:
+                          type: integer
+                        role:
+                          type: string
+                          enum: [user, assistant]
+                        text:
+                          type: string
+                        time:
+                          type: integer
+                          description: Unix 毫秒时间戳。
+                  reason:
+                    type: string
+                  message:
+                    type: string
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
 components:
   parameters:
     PetIdQuery:
