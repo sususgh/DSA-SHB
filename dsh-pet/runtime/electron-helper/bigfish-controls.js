@@ -199,7 +199,7 @@
       panel.appendChild(make('div', 'bf-section', '视觉神经 · 画面理解'));
       const screenActions = make('div', 'bf-actions');
       const captureButton = button('分析当前屏幕', 'bf-primary');
-      const refreshWindows = button('刷新游戏 / 桌面窗口');
+      const refreshWindows = button('刷新桌面 / 窗口来源');
       screenActions.append(captureButton, refreshWindows);
       panel.appendChild(screenActions);
       const gameSelect = make('select');
@@ -209,15 +209,69 @@
       const gameActions = make('div', 'bf-actions');
       const startGame = button('开始观察');
       const stopGame = button('停止观察');
-      const analyzeGame = button('让 AI 分析游戏画面', 'bf-primary');
+      const analyzeGame = button('让 AI 分析当前画面', 'bf-primary');
       gameActions.append(startGame, stopGame, analyzeGame);
       panel.appendChild(gameActions);
       const preview = make('img', 'bf-preview');
       preview.alt = '最近一帧游戏画面预览';
       preview.hidden = true;
       panel.appendChild(preview);
-      const gameState = make('div', 'bf-muted', '游戏观察尚未启动。');
+      const gameState = make('div', 'bf-muted', '桌面观察尚未启动。');
       panel.appendChild(gameState);
+      const visionOutput = make('div', 'bf-memory-card', 'AI 视觉分析结果将在这里显示。');
+      visionOutput.setAttribute('aria-live', 'polite');
+      panel.appendChild(visionOutput);
+      let visionTimer = null;
+      let visionInFlight = false;
+      let visionAbort = null;
+      let lastVisionFrameAt = 0;
+      const stopVisionAnalysis = () => {
+        if (visionTimer !== null) clearInterval(visionTimer);
+        visionTimer = null;
+        if (visionAbort) visionAbort.abort();
+        visionAbort = null;
+        visionInFlight = false;
+      };
+      const analyzeVisionFrame = async (frame, source = 'live') => {
+        if (!frame || typeof frame.dataUrl !== 'string' || visionInFlight) return;
+        const match = /^data:(image\\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
+        if (!match) { visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。'; return; }
+        visionInFlight = true;
+        visionAbort = new AbortController();
+        const capturedAt = Number(frame.capturedAt) || Date.now();
+        gameState.textContent = '画面已采集，正在通过 DSH 当前 API 请求视觉分析…';
+        try {
+          const response = await fetch(BASE + '/chat?pet=' + encodeURIComponent(this.pet.id), {
+            method: 'POST', headers: { 'content-type': 'application/json' }, signal: visionAbort.signal,
+            body: JSON.stringify({
+              text: '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' + source + '。',
+              attachment: { mediaType: match[1], data: match[2] },
+            }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.reason || ('DSH API HTTP ' + response.status));
+          const resultText = typeof payload.text === 'string' ? payload.text : '';
+          if (!resultText) throw new Error('DSH API 已响应但没有视觉分析文本；请检查当前模型是否支持图片输入。');
+          visionOutput.textContent = resultText;
+          lastVisionFrameAt = capturedAt;
+          gameState.textContent = 'AI 已分析画面 · ' + new Date(capturedAt).toLocaleTimeString() + ' · DSH API 正常';
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+          const message = String((error && error.message) || error);
+          visionOutput.textContent = '视觉分析失败：' + message;
+          gameState.textContent = /image|vision|图片|图像|视觉|unsupported|不支持/i.test(message)
+            ? '当前 DSH API / 模型可能不支持图片输入：' + message : 'DSH API 请求失败：' + message;
+        } finally { visionInFlight = false; visionAbort = null; }
+      };
+      const startVisionAnalysis = () => {
+        stopVisionAnalysis();
+        visionOutput.textContent = '实时视觉分析已启动，正在等待第一帧…';
+        visionTimer = setInterval(() => {
+          const frame = this.bigFishLastFrame;
+          if (!frame || visionInFlight || Number(frame.capturedAt) <= lastVisionFrameAt) return;
+          void analyzeVisionFrame(frame, '实时桌面观察');
+        }, 3500);
+      };
 
       panel.appendChild(make('div', 'bf-section', '行动神经 · Windows 键鼠控制'));
       panel.appendChild(
@@ -520,11 +574,11 @@
           gameSelect.replaceChildren(makeOption('选择游戏窗口 / 桌面屏幕…', ''));
           for (const item of windows) {
             if (!item.thumbnailAvailable) continue;
-            const sourceLabel = item.kind === 'screen' ? '桌面屏幕 · ' : '窗口 · ';
+            const sourceLabel = item.kind === 'screen' ? '整个桌面 · ' : '应用窗口 · ';
             gameSelect.appendChild(makeOption(sourceLabel + (item.name || item.id), item.id));
           }
           gameState.textContent = windows.length
-            ? '找到 ' + windows.length + ' 个可观察来源（游戏窗口、浏览器窗口或桌面屏幕）。请选择一个。'
+            ? '找到 ' + windows.length + ' 个可观察来源（桌面、游戏、浏览器及其他应用窗口）。请选择一个。'
             : '没有找到可观察窗口或桌面屏幕来源。';
         } catch (error) {
           gameState.textContent = '无法读取窗口列表：' + String((error && error.message) || error);
@@ -532,44 +586,31 @@
       });
       startGame.addEventListener('click', async () => {
         if (!gameSelect.value) {
-          gameState.textContent = '请先选择一个游戏窗口。';
+          gameState.textContent = '请先刷新并选择桌面屏幕或应用窗口。';
           return;
         }
         try {
-          const state = await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 500 });
-          gameState.textContent =
-            '游戏观察：' + state.state + ' · ' + (gameSelect.selectedOptions[0]?.textContent || '');
+          const state = await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 750 });
+          if (state.state !== 'running') throw new Error('桌面观察未进入 running 状态');
+          startVisionAnalysis();
+          gameState.textContent = '桌面观察已启动 · ' + (gameSelect.selectedOptions[0]?.textContent || '') + ' · 正在连接 DSH API';
         } catch (error) {
           gameState.textContent = '启动失败：' + String((error && error.message) || error);
         }
       });
       stopGame.addEventListener('click', async () => {
         try {
+          stopVisionAnalysis();
           const state = await window.petBridge.stopGameObserver();
-          gameState.textContent = '游戏观察：' + state.state;
+          gameState.textContent = '桌面观察：' + state.state + ' · AI 分析已停止';
         } catch (error) {
           gameState.textContent = '停止失败：' + String((error && error.message) || error);
         }
       });
       analyzeGame.addEventListener('click', () => {
         const frame = this.bigFishLastFrame;
-        if (!frame || typeof frame.dataUrl !== 'string') return;
-        const match = /^data:([^;]+);base64,(.+)$/.exec(frame.dataUrl);
-        if (!match) {
-          gameState.textContent = '画面编码格式无法识别。';
-          return;
-        }
-        const encoded = {
-          base64: match[2],
-          mediaType: match[1],
-          bytes: Math.floor((match[2].length * 3) / 4),
-          width: frame.width,
-          height: frame.height,
-          resized: true,
-          previewUrl: frame.dataUrl,
-        };
-        this.closeBigFishPanel();
-        this.showChatFromMenu(undefined, encoded);
+        if (!frame) { gameState.textContent = '尚未收到画面，请先启动桌面观察。'; return; }
+        void analyzeVisionFrame(frame, '用户手动分析');
       });
       startMic.addEventListener('click', () => void this.startHearChat());
       stopMic.addEventListener('click', () => this.stopHearChat());
