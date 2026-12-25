@@ -173,6 +173,18 @@
       panel.appendChild(nativeChatActions);
       const nativeChatState = make('div', 'bf-muted', '等待发送。请先在 DSH 原生聊天中发过一条消息，以便确定当前会话。');
       panel.appendChild(nativeChatState);
+      const sendToNativeDsh = async (text, attachment) => {
+        const response = await fetch(BASE + '/bigfish/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text, ...(attachment ? { attachment } : {}) }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.message || 'DSH 原生会话未接受消息');
+        }
+        return result;
+      };
       const nativeChatLog = make('div', 'bf-memory-card');
       nativeChatLog.textContent = '正在同步当前 DSH 会话…';
       panel.appendChild(nativeChatLog);
@@ -207,15 +219,7 @@
         nativeChatSend.disabled = true;
         nativeChatState.textContent = '正在发送到 DSH 原生会话…';
         try {
-          const response = await fetch(BASE + '/bigfish/chat', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ text }),
-          });
-          const result = await response.json();
-          if (!response.ok || result.ok !== true) {
-            throw new Error(result.message || 'DSH 原生会话未接受这条消息');
-          }
+          const result = await sendToNativeDsh(text);
           nativeChatInput.value = '';
           nativeChatState.textContent = '已进入 DSH 原生会话。消息 ID：' + result.messageId;
         } catch (error) {
@@ -601,16 +605,10 @@
         try {
           const frame = await window.petBridge.captureScreen();
           if (!frame || !frame.data) throw new Error('没有取得桌面截图');
-          const response = await fetch(BASE + '/bigfish/chat', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              text: '请分析这张当前桌面截图。先描述可见窗口、应用、主要内容和明显变化；如果画面属于游戏，再分析当前局面与下一步可行操作。不要推测截图中没有显示的信息。',
-              attachment: { mediaType: frame.mediaType, data: frame.data },
-            }),
-          });
-          const result = await response.json();
-          if (!response.ok || result.ok !== true) throw new Error(result.message || 'DSH 原生会话未接受截图');
+          await sendToNativeDsh(
+            '请分析这张当前桌面截图。先描述可见窗口、应用、主要内容和明显变化；如果画面属于游戏，再分析当前局面与下一步可行操作。不要推测截图中没有显示的信息。',
+            { mediaType: frame.mediaType, data: frame.data },
+          );
           gameState.textContent = '截图和文字说明已作为同一条消息送入 DSH 原生会话。';
         } catch (error) {
           gameState.textContent = '截图发送失败：' + String((error && error.message) || error);
@@ -709,7 +707,14 @@
         try {
           const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
           audioTranscript.value = transcript;
-          audioState.textContent = transcript.trim() ? '识别完成。音频片段未写入长期记忆。' : '识别完成，但没有检测到清晰语音。';
+          if (transcript.trim()) {
+            await sendToNativeDsh(
+              '这是我主动采集的 5 秒系统音频语音识别结果。请结合上下文理解内容并继续对话：\\n\\n' + transcript,
+            );
+            audioState.textContent = '识别完成，转写文本已送入 DSH 原生会话；原始音频没有写入长期记忆。';
+          } else {
+            audioState.textContent = '识别完成，但没有检测到清晰语音。';
+          }
         } catch (error) {
           audioState.textContent = '系统声音识别失败：' + String((error && error.message) || error);
         } finally {
@@ -748,12 +753,8 @@
             '请根据以下从我主动采集的音乐片段中识别出的文字线索，分析可能的歌曲主题、语言、关键词与风格。' +
             '如果证据不足，请明确说明无法确认歌名或歌手，不要猜测。\\n\\n识别文本：\\n' +
             transcript;
-          try {
-            await navigator.clipboard.writeText(prompt);
-            musicState.textContent = '歌词线索已提取，分析提示已复制。请粘贴到大肥鱼对话中；仅凭转写文本不能保证识别出具体歌曲。';
-          } catch (_) {
-            musicState.textContent = '歌词线索已提取。剪贴板不可用，请复制上方文本并交给大肥鱼分析。';
-          }
+          await sendToNativeDsh(prompt);
+          musicState.textContent = '歌词线索已送入 DSH 原生会话，由当前模型分析；仅凭转写文本不能保证确认歌名或歌手。';
         } catch (error) {
           musicState.textContent = '音乐片段处理失败：' + String((error && error.message) || error);
         } finally {
@@ -764,10 +765,10 @@
         const prompt =
           '请为我和大肥鱼创作一首完全原创的歌曲。请输出：歌曲名、主题、完整原创歌词、主歌/副歌结构、速度(BPM)、调性建议、和弦进行、旋律音高/节奏草案，以及适合温暖可爱桌面宠物形象的演唱情绪。不要引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。';
         try {
-          await navigator.clipboard.writeText(prompt);
-          musicState.textContent = '原创歌曲创作提示已复制。粘贴到大肥鱼对话即可让当前 DSH 模型生成原创歌词与旋律方案；生成音频演唱仍需单独配置音乐生成服务。';
-        } catch (_) {
-          musicState.textContent = '请复制以下创作要求并发送给大肥鱼：' + prompt;
+          await sendToNativeDsh(prompt);
+          musicState.textContent = '原创歌曲创作任务已送入 DSH 原生会话。当前模型可生成歌词、结构、和弦与旋律草案；生成真实演唱音频仍需音乐生成服务。';
+        } catch (error) {
+          musicState.textContent = '歌曲创作任务发送失败：' + String((error && error.message) || error);
         }
       });
       const refreshMemory = async () => {
