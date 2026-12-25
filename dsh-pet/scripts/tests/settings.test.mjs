@@ -121,8 +121,13 @@ async function open(t, { get = customized, put, post, viewport = { width: 900, h
   try {
     await page.locator('.dsh-pet-cfg').waitFor();
   } catch (error) {
-    const body = await page.locator('body').innerText().catch(() => '<body unavailable>');
-    throw new Error(`${error.message}; browser diagnostics: ${errors.join(' | ') || 'none'}; body: ${body.slice(0, 1200)}`);
+    const body = await page
+      .locator('body')
+      .innerText()
+      .catch(() => '<body unavailable>');
+    throw new Error(
+      `${error.message}; browser diagnostics: ${errors.join(' | ') || 'none'}; body: ${body.slice(0, 1200)}`,
+    );
   }
   return { page, writes };
 }
