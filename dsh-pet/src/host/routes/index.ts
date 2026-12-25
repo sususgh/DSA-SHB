@@ -11,6 +11,7 @@ import { handleAssetsRoutes } from './assets.ts';
 import { handleAttachmentRoutes } from './attachment.ts';
 import { handleAvatarRoutes } from './avatar.ts';
 import { handleBalanceRoutes } from './balance.ts';
+import { handleBigFishRoutes } from './bigfish.ts';
 import { handleCharacterRoutes } from './character.ts';
 import { handleChatRoutes } from './chat.ts';
 import { handleConfigRoutes } from './config/index.ts';
@@ -35,6 +36,7 @@ import type { PetRouteDeps, RouteHandler } from './types.ts';
 
 /** 处理器顺序：越靠前越先匹配；素材兜底必须在末尾。 */
 const HANDLERS: readonly RouteHandler[] = [
+  handleBigFishRoutes,
   handleConfigRoutes,
   handleDesktopRoutes,
   handleRevealRoutes,
