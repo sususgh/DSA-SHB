@@ -67,7 +67,7 @@ export class AutonomousSkillLearningWorker {
     if (!this.getActiveSessionId()) throw new Error('active-dsh-session-required');
     this.leaseUntil = this.now() + LEASE_MS;
     if (!this.pendingSessionId && this.nextRunAt === 0) this.nextRunAt = this.now();
-    this.schedule(0);
+    this.schedule(Math.max(0, this.nextRunAt - this.now()));
     return this.getState();
   }
 
