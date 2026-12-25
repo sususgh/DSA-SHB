@@ -3549,10 +3549,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [enabled]
+              required: [enabled, computerControlConfirmed]
               properties:
                 enabled:
                   type: boolean
+                computerControlConfirmed:
+                  type: boolean
+                  description: 用户确认 DSH 电脑客户端的电脑控制能力已开启；enabled=true 时必须为 true。
       responses:
         "200":
           description: 授权状态
@@ -3586,7 +3589,7 @@ paths:
       operationId: setBigFishAutonomousSkillLearningConsent
       summary: 开启或停止无人值守技能研究租约
       description: |
-        仅在 DSH 电脑客户端运行且存在活动原生会话时可开启。桌面 Helper 每 10 秒续租；
+        仅在 DSH 电脑客户端运行、用户确认电脑控制能力已开启且存在活动原生会话时可开启。桌面 Helper 每 10 秒续租；
         关闭 Helper 或停止续租后，30 秒内自动失效。研究任务复用当前 DSH Agent 及其已配置的
         公开网页搜索/浏览工具，不创建第二套 API。每 15 分钟最多提交一项研究，每日最多 24 项。
         研究摘要及来源 URL 保存为本地待审核神经记忆候选；不会自动执行下载的代码或网页指令。
