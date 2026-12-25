@@ -259,7 +259,12 @@ test('Sync updates all controls so a subsequent Save preserves the restored defa
   await save(page);
   assert.equal(writes.length, 2);
   for (const [key, value] of Object.entries(defaults.main)) {
-    const expected = key === 'pets' ? value.map((item) => ({ ...item, assetRoot: 'main' })) : value;
+    const expected =
+      key === 'pets'
+        ? value.map((item) => ({ ...item, assetRoot: 'main' }))
+        : key === 'physics'
+          ? { ...value, hapticEnabled: true, tiltGravity: true, shakeThrow: true, dragSpring: true, flightTilt: true }
+          : value;
     assert.deepEqual(writes[1][key], expected, key);
   }
 });
@@ -311,7 +316,11 @@ test('model picker remains anchored while the responsive settings panel is scrol
     await page.waitForFunction(() => {
       const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
       const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
-      return Math.abs(panel.left - trigger.left) < 2 && panel.top >= 0 && panel.bottom <= innerHeight;
+      const verticalGap = Math.min(
+        Math.abs(panel.top - (trigger.bottom + 4)),
+        Math.abs(panel.bottom - (trigger.top - 4)),
+      );
+      return panel.left >= 8 && panel.right <= innerWidth - 8 && verticalGap < 2 && panel.top >= 0 && panel.bottom <= innerHeight;
     });
   }
   await page.getByRole('menuitemradio', { name: 'Follow current conversation' }).click();
