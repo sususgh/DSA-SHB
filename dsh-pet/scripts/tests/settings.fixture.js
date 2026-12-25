@@ -14,5 +14,5 @@ const Section = makePetConfigSection({
   useRef,
   useCallback,
   t: (key) => dictionary[key] ?? key,
-});
+}, {});
 createRoot(document.getElementById('root')).render(jsx(Section, {}));
