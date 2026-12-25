@@ -16,6 +16,53 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
     if (!Number.isSafeInteger(after) || after < 0) return failResult('bad-request', 'after 必须是非负整数');
     return okResult({ ok: true, events: deps.getBigFishEvents(after) });
   }
+  if (input.rest === 'bigfish/learn') {
+    if (input.method !== 'POST') return methodNotAllowed();
+    let raw: Record<string, unknown>;
+    try {
+      raw = (JSON.parse(input.body ?? 'null') as Record<string, unknown> | null) ?? {};
+    } catch {
+      return invalidJson();
+    }
+    const content = typeof raw.content === 'string' ? raw.content.trim() : '';
+    const topicId = typeof raw.topicId === 'string' && raw.topicId.trim() ? raw.topicId.trim().slice(0, 128) : 'general';
+    if (!content) return failResult('bad-request', '学习内容不能为空');
+    if (content.length > 8000) return failResult('bad-request', '单次学习内容不能超过 8000 字');
+    try {
+      const prompt =
+        '请学习并理解下面的资料，将其作为新知识融入当前对话上下文。请先提炼核心事实、概念、规则和可复用方法；区分资料明确陈述与推断；若需要补充最新信息，可使用当前 DSH 会话已配置的工具。不要声称已训练模型权重。请给出结构化、可复查的学习摘要。\n\n学习主题：' +
+        topicId +
+        '\n资料内容：\n' +
+        content;
+      const sent = await deps.sendToActiveSession(prompt);
+      if (!sent.ok) return failResult('generate-error', sent.message);
+      const chunks = content.match(/[\\s\\S]{1,1000}/g) ?? [];
+      const now = Date.now();
+      const saved = [];
+      for (let index = 0; index < chunks.length; index += 1) {
+        const id = 'bigfish-learn-' + now.toString(36) + '-' + index.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        const item = await deps.neuralMemory.addCandidate({
+          id,
+          sessionId: sent.sessionId,
+          topicId,
+          now: now + index,
+          evidence: [{
+            modality: 'text',
+            sourceId: 'dsh-native-learning:' + sent.messageId + ':' + index,
+            observedAt: now,
+            modelId: 'dsh-active-conversation',
+            confidence: 1,
+            summary: chunks[index],
+          }],
+        });
+        saved.push(await deps.neuralMemory.verify(item.id, '用户明确发起学习；原始文本分段保存在本机神经记忆库。', now + index));
+      }
+      return okResult({ ok: true, sessionId: sent.sessionId, messageId: sent.messageId, savedMemories: saved.length, topicId });
+    } catch (error) {
+      deps.ctx.logger?.warn?.('[dsh-pet] BigFish learning failed: ' + (error instanceof Error ? error.message : String(error)));
+      return failResult('generate-error', '学习请求已处理失败；请检查本地记忆存储和 DSH 会话状态');
+    }
+  }
   if (input.rest !== 'bigfish/chat') return undefined;
   if (input.method !== 'POST') return methodNotAllowed();
 
