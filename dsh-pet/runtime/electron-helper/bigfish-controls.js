@@ -313,7 +313,7 @@
         const response = await fetch(BASE + '/skill-learning-consent', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ enabled }),
+          body: JSON.stringify({ enabled, computerControlConfirmed: enabled && skillControlConfirm.checked }),
         });
         const payload = await response.json();
         if (!response.ok || payload.ok !== true) throw new Error(payload.message || '无人值守学习授权失败');
