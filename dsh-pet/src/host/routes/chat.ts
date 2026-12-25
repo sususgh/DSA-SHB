@@ -36,6 +36,32 @@ export async function handleChatRoutes(deps: PetRouteDeps, input: RouteInput): P
   // 对话：GET /chat 读最近记忆窗口（截尾 chatMemoryRounds 轮，一次读、不是轮询），
   // POST /chat 携带历史生成回复并写入记忆，DELETE /chat 删除记忆（按轮或整只）。
   // 记忆唯一读写方是 host（memory.json），浏览器与桌面天然共享同一份。
+  // 实时视觉分析：单独走 DSH 当前模型/API，不写入普通聊天历史，避免每一帧污染对话记忆。
+  if (rest === 'vision/analyze') {
+    if (method !== 'POST') return methodNotAllowed();
+    try {
+      const who = requirePet(url.searchParams, () => readAllConfig(configPaths), { surface: true });
+      if (!who.ok) return who.res;
+      if (typeof deps.analyzeVisionImage !== 'function') {
+        return failResult('generate-error', '当前 DSH 插件未接入视觉分析调用');
+      }
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = (JSON.parse(body ?? 'null') as Record<string, unknown> | null) ?? {};
+      } catch {
+        return invalidJson();
+      }
+      const text = typeof parsed.text === 'string' ? parsed.text.trim() : '请分析这张桌面画面。';
+      if (text.length > CHAT_MESSAGE_LIMIT) return failResult('bad-request', `视觉分析提示过长（限 ${CHAT_MESSAGE_LIMIT} 字）`);
+      const admitted = await admitImage(deps, parsed.attachment);
+      if (!admitted.ok) return admitted.res;
+      if (!admitted.ref) return failResult('bad-request', '视觉分析请求缺少图片附件');
+      return okResult(await deps.analyzeVisionImage(who.petId, text, admitted.ref));
+    } catch (e) {
+      return failResult('generate-error', e instanceof Error ? e.message : String(e));
+    }
+  }
+
   if (rest === 'chat') {
     if (method !== 'GET' && method !== 'POST' && method !== 'DELETE') return methodNotAllowed();
     try {
