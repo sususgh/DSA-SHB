@@ -411,8 +411,11 @@
       panel.appendChild(make('div', 'bf-section', '视觉神经 · 画面理解'));
       const screenActions = make('div', 'bf-actions');
       const captureButton = button('分析当前屏幕', 'bf-primary');
-      const refreshWindows = button('刷新游戏 / 桌面窗口');
-      screenActions.append(captureButton, refreshWindows);
+      const refreshWindows = button('刷新窗口 / 桌面');
+      const liveVisionStart = button('开始持续 AI 识别', 'bf-primary');
+      const liveVisionStop = button('停止持续识别', 'bf-danger');
+      liveVisionStop.disabled = true;
+      screenActions.append(captureButton, refreshWindows, liveVisionStart, liveVisionStop);
       panel.appendChild(screenActions);
       const gameSelect = make('select');
       gameSelect.setAttribute('aria-label', '选择要观察的游戏窗口');
@@ -428,8 +431,56 @@
       preview.alt = '最近一帧游戏画面预览';
       preview.hidden = true;
       panel.appendChild(preview);
-      const gameState = make('div', 'bf-muted', '游戏观察尚未启动。');
+      const gameState = make('div', 'bf-muted', '尚未启动实时识别。支持游戏窗口、浏览器、流媒体和桌面；仅分析你选择的来源。');
       panel.appendChild(gameState);
+      let liveVisionBusy = false;
+      const stopLiveVision = () => {
+        if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
+        this.bigFishLiveVisionTimer = undefined;
+        liveVisionStart.disabled = false;
+        liveVisionStop.disabled = true;
+      };
+      liveVisionStop.addEventListener('click', () => {
+        stopLiveVision();
+        gameState.textContent = '已停止持续视觉识别。';
+      });
+      liveVisionStart.addEventListener('click', async () => {
+        if (capabilityButtons.get('screenObservation')?.getAttribute('aria-pressed') !== 'true') {
+          gameState.textContent = '请先开启视觉观察权限。';
+          return;
+        }
+        if (!gameSelect.value) {
+          gameState.textContent = '请先刷新并选择游戏窗口、浏览器窗口或桌面屏幕。';
+          return;
+        }
+        try {
+          await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 1000 });
+          stopLiveVision();
+          liveVisionStart.disabled = true;
+          liveVisionStop.disabled = false;
+          gameState.textContent = '持续识别已启动：每 5 秒将最新画面和分析指令送入当前 DSH 原生聊天；停止按钮可随时终止。';
+          this.bigFishLiveVisionTimer = setInterval(async () => {
+            if (liveVisionBusy || !this.bigFishLastFrame?.dataUrl) return;
+            liveVisionBusy = true;
+            try {
+              const match = /^data:([^;]+);base64,(.+)$/.exec(this.bigFishLastFrame.dataUrl);
+              if (!match) throw new Error('当前画面编码无效');
+              await sendToNativeDsh(
+                '【大肥鱼实时视觉观察】请分析这张新画面，识别当前应用/游戏/网页/流媒体/评论内容，提取可见文字与关键变化，区分事实和推测，整理成简洁答案；若需要继续观察，请说明下一步关注点。不要臆测画面之外的信息。',
+                { mediaType: match[1], data: match[2] },
+              );
+              gameState.textContent = '持续分析中 · 最近一帧已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
+            } catch (error) {
+              gameState.textContent = '实时画面发送失败：' + String((error && error.message) || error);
+            } finally {
+              liveVisionBusy = false;
+            }
+          }, 5000);
+        } catch (error) {
+          stopLiveVision();
+          gameState.textContent = '无法启动持续识别：' + String((error && error.message) || error);
+        }
+      });
 
       panel.appendChild(make('div', 'bf-section', '行动神经 · Windows 键鼠控制'));
       panel.appendChild(
@@ -721,6 +772,7 @@
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        if (state.capabilities.screenObservation !== true) stopLiveVision();
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
           audioState.textContent = '系统声音权限已撤销，采集已停止。';
@@ -1149,6 +1201,8 @@
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
       if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
+      this.bigFishLiveVisionTimer = undefined;
       this.bigFishNativeChatTimer = null;
       this.stopBigFishAudioCapture();
       void window.petBridge?.stopBigFishInput?.().catch(() => {});
