@@ -45,7 +45,7 @@ describe('BigFish autonomous skill learning', () => {
       assert.ok(marker);
       worker.observeAssistantMessage(
         'dsh-session',
-        marker + '\\nSkill: data visualization. Use a clear question, select an appropriate chart, label axes, and validate data quality before presenting results. ' +
+        marker + '\nSkill: data visualization. Use a clear question, select an appropriate chart, label axes, and validate data quality before presenting results. ' +
           'Source one https://example.org/guide and source two https://docs.example.org/reference provide the research basis.',
       );
       const items = await memory.list({ includeCandidates: true });
@@ -64,9 +64,13 @@ describe('BigFish autonomous skill learning', () => {
     const dir = await mkdtemp(join(tmpdir(), 'bigfish-skill-learning-'));
     try {
       const memory = new NeuralMemoryStore(join(dir, 'memory.json'));
+      let sent = '';
       const worker = new AutonomousSkillLearningWorker({
         memory,
-        sendToActiveSession: async () => ({ ok: true as const, sessionId: 's', messageId: 'm' }),
+        sendToActiveSession: async (text) => {
+          sent = text;
+          return { ok: true as const, sessionId: 's', messageId: 'm' };
+        },
         getActiveSessionId: () => 's',
       });
       worker.setConsent(true, true);
