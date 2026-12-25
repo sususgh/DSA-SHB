@@ -338,6 +338,26 @@
       const audioState = make('div', 'bf-muted', '系统声音尚未采集。');
       panel.appendChild(audioState);
 
+      panel.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '先复用已配置的 DSH 语音识别提取短片段中的人声/歌词线索，再交给当前模型分析。此步骤不是曲库指纹识别；完整歌曲匹配需配置授权的音乐识别服务。',
+        ),
+      );
+      const musicTranscript = make('textarea');
+      musicTranscript.placeholder = '采集后显示识别到的人声或歌词片段；嘈杂伴奏可能影响识别。';
+      musicTranscript.readOnly = true;
+      panel.appendChild(musicTranscript);
+      const musicActions = make('div', 'bf-actions');
+      const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
+      const composeSong = button('准备原创歌曲创作提示');
+      musicActions.append(identifyMusicClues, composeSong);
+      panel.appendChild(musicActions);
+      const musicState = make('div', 'bf-muted', '歌曲指纹识别与真正的 AI 歌声生成服务尚未配置；不会把 TTS 朗读伪装成唱歌。');
+      panel.appendChild(musicState);
+
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
       const memoryTopic = make('input');
       memoryTopic.placeholder = '主题 / 游戏 ID（例如 game-demo）';
@@ -573,6 +593,47 @@
       });
       startMic.addEventListener('click', () => void this.startHearChat());
       stopMic.addEventListener('click', () => this.stopHearChat());
+
+      identifyMusicClues.addEventListener('click', async () => {
+        if (!audioSourceSelect.value) {
+          musicState.textContent = '请先在“系统听觉”区域刷新并选择一个音频源。';
+          return;
+        }
+        identifyMusicClues.disabled = true;
+        musicState.textContent = '正在采集 5 秒音频并调用已配置的 DSH 语音识别服务…';
+        try {
+          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+          musicTranscript.value = transcript;
+          if (!transcript.trim()) {
+            musicState.textContent = '没有识别到清晰人声或歌词；可换一段更清楚的片段再试。';
+            return;
+          }
+          const prompt =
+            '请根据以下从我主动采集的音乐片段中识别出的文字线索，分析可能的歌曲主题、语言、关键词与风格。' +
+            '如果证据不足，请明确说明无法确认歌名或歌手，不要猜测。\\n\\n识别文本：\\n' +
+            transcript;
+          try {
+            await navigator.clipboard.writeText(prompt);
+            musicState.textContent = '歌词线索已提取，分析提示已复制。请粘贴到大肥鱼对话中；仅凭转写文本不能保证识别出具体歌曲。';
+          } catch (_) {
+            musicState.textContent = '歌词线索已提取。剪贴板不可用，请复制上方文本并交给大肥鱼分析。';
+          }
+        } catch (error) {
+          musicState.textContent = '音乐片段处理失败：' + String((error && error.message) || error);
+        } finally {
+          identifyMusicClues.disabled = false;
+        }
+      });
+      composeSong.addEventListener('click', async () => {
+        const prompt =
+          '请为我和大肥鱼创作一首完全原创的歌曲。请输出：歌曲名、主题、完整原创歌词、主歌/副歌结构、速度(BPM)、调性建议、和弦进行、旋律音高/节奏草案，以及适合温暖可爱桌面宠物形象的演唱情绪。不要引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。';
+        try {
+          await navigator.clipboard.writeText(prompt);
+          musicState.textContent = '原创歌曲创作提示已复制。粘贴到大肥鱼对话即可让当前 DSH 模型生成原创歌词与旋律方案；生成音频演唱仍需单独配置音乐生成服务。';
+        } catch (_) {
+          musicState.textContent = '请复制以下创作要求并发送给大肥鱼：' + prompt;
+        }
+      });
       const refreshMemory = async () => {
         try {
           const response = await fetch(BASE + '/neural-memory?includeCandidates=true', { cache: 'no-store' });
