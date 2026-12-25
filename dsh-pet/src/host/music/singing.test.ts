@@ -26,14 +26,8 @@ describe('BigFish singing contract', () => {
   });
 
   test('rejects empty lyrics and missing style', () => {
-    assert.equal(
-      validateBigFishSingingRequest({ ...request, lyrics: '  ' }).ok,
-      false,
-    );
-    assert.equal(
-      validateBigFishSingingRequest({ ...request, style: ' ' }).ok,
-      false,
-    );
+    assert.equal(validateBigFishSingingRequest({ ...request, lyrics: '  ' }).ok, false);
+    assert.equal(validateBigFishSingingRequest({ ...request, style: ' ' }).ok, false);
   });
 
   test('rejects an empty voice reference and invalid tempo', () => {
@@ -44,10 +38,7 @@ describe('BigFish singing contract', () => {
       }).ok,
       false,
     );
-    assert.equal(
-      validateBigFishSingingRequest({ ...request, tempoBpm: 300 }).ok,
-      false,
-    );
+    assert.equal(validateBigFishSingingRequest({ ...request, tempoBpm: 300 }).ok, false);
   });
 
   test('accepts only a finished vocal + melody + accompaniment render', () => {

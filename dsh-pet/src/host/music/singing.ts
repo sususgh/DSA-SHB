@@ -8,12 +8,7 @@
  * @module dsh-pet/src/host/music/singing
  */
 
-export type BigFishAudioMime =
-  | 'audio/wav'
-  | 'audio/mpeg'
-  | 'audio/mp4'
-  | 'audio/ogg'
-  | 'audio/flac';
+export type BigFishAudioMime = 'audio/wav' | 'audio/mpeg' | 'audio/mp4' | 'audio/ogg' | 'audio/flac';
 
 export interface BigFishVoiceReference {
   /** Bytes read by the host from an approved bundled or user-provided asset. */
@@ -50,8 +45,7 @@ export interface BigFishSingingProvider {
 }
 
 export type BigFishSingingValidation =
-  | { readonly ok: true; readonly request: BigFishSingingRequest }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly request: BigFishSingingRequest } | { readonly ok: false; readonly reason: string };
 
 const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
 const MAX_LYRICS_LENGTH = 12_000;
@@ -60,9 +54,7 @@ const MAX_LYRICS_LENGTH = 12_000;
  * Validate a request before handing it to a host-configured singing provider.
  * This intentionally does not fall back to TTS or instrumental-only output.
  */
-export function validateBigFishSingingRequest(
-  request: BigFishSingingRequest,
-): BigFishSingingValidation {
+export function validateBigFishSingingRequest(request: BigFishSingingRequest): BigFishSingingValidation {
   if (!request.lyrics.trim()) return { ok: false, reason: '歌词不能为空' };
   if (request.lyrics.length > MAX_LYRICS_LENGTH) {
     return { ok: false, reason: '歌词过长' };
@@ -87,9 +79,7 @@ export function validateBigFishSingingRequest(
 }
 
 /** Reject provider responses that would otherwise be mislabeled as singing. */
-export function validateBigFishSingingResult(
-  result: BigFishSingingResult,
-): boolean {
+export function validateBigFishSingingResult(result: BigFishSingingResult): boolean {
   return (
     result.audio.byteLength > 0 &&
     result.durationMs > 0 &&

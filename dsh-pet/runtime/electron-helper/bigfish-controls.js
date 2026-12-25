@@ -161,7 +161,11 @@
 
       panel.appendChild(make('div', 'bf-section', 'DSH 原生对话 · 共用当前会话'));
       panel.appendChild(
-        make('p', 'bf-muted', '这里发送的文字会进入最近一条由你发起的 DSH 原生会话，继续使用 DSH 当前模型、工具和密钥。不会另建聊天记录。'),
+        make(
+          'p',
+          'bf-muted',
+          '这里发送的文字会进入最近一条由你发起的 DSH 原生会话，继续使用 DSH 当前模型、工具和密钥。不会另建聊天记录。',
+        ),
       );
       const nativeChatInput = make('textarea');
       nativeChatInput.placeholder = '给大肥鱼说句话……发送后会出现在 DSH 原生聊天里。';
@@ -171,7 +175,11 @@
       const nativeChatSend = button('发送到 DSH 原生聊天', 'bf-primary');
       nativeChatActions.appendChild(nativeChatSend);
       panel.appendChild(nativeChatActions);
-      const nativeChatState = make('div', 'bf-muted', '等待发送。请先在 DSH 原生聊天中发过一条消息，以便确定当前会话。');
+      const nativeChatState = make(
+        'div',
+        'bf-muted',
+        '等待发送。请先在 DSH 原生聊天中发过一条消息，以便确定当前会话。',
+      );
       panel.appendChild(nativeChatState);
       const sendToNativeDsh = async (text, attachment) => {
         const response = await fetch(BASE + '/bigfish/chat', {
@@ -428,7 +436,11 @@
       const composeSong = button('准备原创歌曲创作提示');
       musicActions.append(identifyMusicClues, composeSong);
       panel.appendChild(musicActions);
-      const musicState = make('div', 'bf-muted', '歌曲指纹识别与真正的 AI 歌声生成服务尚未配置；不会把 TTS 朗读伪装成唱歌。');
+      const musicState = make(
+        'div',
+        'bf-muted',
+        '歌曲指纹识别与真正的 AI 歌声生成服务尚未配置；不会把 TTS 朗读伪装成唱歌。',
+      );
       panel.appendChild(musicState);
 
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
@@ -766,7 +778,8 @@
           '请为我和大肥鱼创作一首完全原创的歌曲。请输出：歌曲名、主题、完整原创歌词、主歌/副歌结构、速度(BPM)、调性建议、和弦进行、旋律音高/节奏草案，以及适合温暖可爱桌面宠物形象的演唱情绪。不要引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。';
         try {
           await sendToNativeDsh(prompt);
-          musicState.textContent = '原创歌曲创作任务已送入 DSH 原生会话。当前模型可生成歌词、结构、和弦与旋律草案；生成真实演唱音频仍需音乐生成服务。';
+          musicState.textContent =
+            '原创歌曲创作任务已送入 DSH 原生会话。当前模型可生成歌词、结构、和弦与旋律草案；生成真实演唱音频仍需音乐生成服务。';
         } catch (error) {
           musicState.textContent = '歌曲创作任务发送失败：' + String((error && error.message) || error);
         }

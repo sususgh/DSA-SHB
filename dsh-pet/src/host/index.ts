@@ -146,7 +146,8 @@ export function apply(ctx: any): void {
       const sessionId = String(subject?.header?.id ?? subject?.id ?? '');
       if (!sessionId || sessionId === 'unknown') return;
       const header = subject?.header as { origin?: unknown; delegationDepth?: unknown } | undefined;
-      if (header?.origin === 'subagent' || (typeof header?.delegationDepth === 'number' && header.delegationDepth > 0)) return;
+      if (header?.origin === 'subagent' || (typeof header?.delegationDepth === 'number' && header.delegationDepth > 0))
+        return;
       if (item.type === 'user/message' && item.data?.source?.kind === 'user') {
         if (activeBigFishSessionId !== sessionId) bigFishEventBuffer.length = 0;
         activeBigFishSessionId = sessionId;
@@ -172,7 +173,10 @@ export function apply(ctx: any): void {
   const sendToActiveSession = async (text: string, image?: PetImageRef) => {
     const sessionId = activeBigFishSessionId;
     if (!sessionId) {
-      return { ok: false as const, message: '尚未检测到当前 DSH 会话。请先在 DSH 原生聊天中发送一条消息，再从大肥鱼发送。' };
+      return {
+        ok: false as const,
+        message: '尚未检测到当前 DSH 会话。请先在 DSH 原生聊天中发送一条消息，再从大肥鱼发送。',
+      };
     }
     const agent = ctx.agents.get(sessionId);
     if (!agent) {

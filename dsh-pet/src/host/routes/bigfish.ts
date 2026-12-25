@@ -57,8 +57,7 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
     return okResult({ ok: true, sessionId: result.sessionId, messageId: result.messageId });
   } catch (error) {
     deps.ctx.logger?.warn?.(
-      '[dsh-pet] BigFish native chat delivery failed: ' +
-        (error instanceof Error ? error.message : String(error)),
+      '[dsh-pet] BigFish native chat delivery failed: ' + (error instanceof Error ? error.message : String(error)),
     );
     return failResult('generate-error', '发送到 DSH 原生会话失败');
   }

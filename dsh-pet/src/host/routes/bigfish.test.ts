@@ -18,10 +18,11 @@ function deps(overrides: Partial<PetRouteDeps> = {}): PetRouteDeps {
       sessionId: 'session-current',
       messageId: 'message-' + text.length,
     }),
-    getBigFishEvents: (after: number) => [
-      { id: 2, role: 'assistant' as const, text: 'reply', time: 20 },
-      { id: 3, role: 'user' as const, text: 'next', time: 30 },
-    ].filter((event) => event.id > after),
+    getBigFishEvents: (after: number) =>
+      [
+        { id: 2, role: 'assistant' as const, text: 'reply', time: 20 },
+        { id: 3, role: 'user' as const, text: 'next', time: 30 },
+      ].filter((event) => event.id > after),
     ctx: { logger: { warn: () => undefined } },
     ...overrides,
   } as unknown as PetRouteDeps;
