@@ -23,8 +23,26 @@ export async function handleGameLearningRoutes(
   input: RouteInput,
 ): Promise<RouteResult | undefined> {
   const { rest, method, body, url } = input;
-  if (rest !== 'game-learning' && rest !== 'game-learning/events' && rest !== 'learning-consent') return undefined;
+  if (
+    rest !== 'game-learning' &&
+    rest !== 'game-learning/events' &&
+    rest !== 'learning-consent' &&
+    rest !== 'skill-learning-consent' &&
+    rest !== 'skill-learning/status'
+  ) return undefined;
   try {
+    if (rest === 'skill-learning/status') {
+      if (method !== 'GET') return methodNotAllowed();
+      return okResult({ ok: true, state: deps.skillLearning.getState() });
+    }
+    if (rest === 'skill-learning-consent') {
+      if (method !== 'POST') return methodNotAllowed();
+      if (Buffer.byteLength(body ?? '', 'utf8') > BODY_MAX_BYTES) return payloadTooLarge();
+      const raw = parseObject(body);
+      if (!raw || typeof raw.enabled !== 'boolean') return invalidJson('enabled must be a boolean');
+      const state = deps.skillLearning.setConsent(raw.enabled);
+      return okResult({ ok: true, state });
+    }
     if (rest === 'learning-consent') {
       if (method !== 'POST') return methodNotAllowed();
       if (Buffer.byteLength(body ?? '', 'utf8') > BODY_MAX_BYTES) return payloadTooLarge();
@@ -57,6 +75,7 @@ export async function handleGameLearningRoutes(
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (message === 'active-dsh-session-required') return failResult('session-required', '请先在 DSH 电脑客户端打开原生对话，再开启无人值守学习');
     if (message.startsWith('invalid-')) return failResult('bad-request', '游戏经验事件字段不合法');
     deps.log.warn(`[dsh-pet] 游戏经验读写失败：${message}`);
     return failResult('internal-error', 'dsh-pet: 游戏经验读写失败');
