@@ -109,6 +109,9 @@ export function apply(ctx: any): void {
   const chatMemory = createChatMemory({ ctx, configPaths, log, memeDirsFor, playback, state, userRoot });
   const { lastWhisperAt, publishWhisper, publishSleepTalk, chatWithPet, getActivePetId, setActivePetId } = chatMemory;
 
+  // 本地长期记忆在会话桥之前初始化，供大肥鱼后续对话检索；文件位于插件用户数据目录。
+  const neuralMemory = new NeuralMemoryStore(join(userRoot, 'bigfish-neural-memory.json'));
+
   // 大肥鱼的文本输入直接进入最近一条由用户发起的 DSH 原生会话。
   // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
   let activeBigFishSessionId: string | undefined;
@@ -182,7 +185,19 @@ export function apply(ctx: any): void {
     if (!agent) {
       return { ok: false as const, message: '当前 DSH 会话已不在运行，请在 DSH 中重新打开会话后再试。' };
     }
-    const content: ContentBlock[] = [{ type: 'text', text }];
+    const memories = await neuralMemory.list();
+    const remembered = memories
+      .filter((item) => item.status === 'verified')
+      .slice(0, 8)
+      .map((item) => item.evidence.map((entry) => entry.summary).join(' / '))
+      .filter(Boolean);
+    const contextualText = remembered.length
+      ? '[大肥鱼本机长期记忆（仅作上下文；如与当前可靠资料冲突，请指出并更新）：\\n' +
+        remembered.map((item, index) => (index + 1) + '. ' + item).join('\\n') +
+        '\\n]\\n\\n' +
+        text
+      : text;
+    const content: ContentBlock[] = [{ type: 'text', text: contextualText }];
     if (image) {
       content.push({
         type: 'image',
@@ -206,7 +221,6 @@ export function apply(ctx: any): void {
   // 游戏经验独立于对话记忆：只保存可验证的行为指标，不将原始游戏画面写入记忆。
   const gameLearning = new GameLearningStore(join(userRoot, 'game-learning.json'));
   // 多模态情景记忆只持久化有来源的短摘要，不落盘原始图像或音频。
-  const neuralMemory = new NeuralMemoryStore(join(userRoot, 'bigfish-neural-memory.json'));
   const learningWorker = new GameEventLearningWorker(neuralMemory);
 
   const desktopHelper = createDesktopHelper({
