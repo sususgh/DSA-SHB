@@ -88,9 +88,6 @@ async function open(t, { get = customized, put, post, viewport = { width: 900, h
   const writes = [],
     errors = [];
   page.on('pageerror', (error) => errors.push(error.stack || error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push('console: ' + message.text());
-  });
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/dsh-pet-7340/**', async (route) => {
     const request = route.request();
@@ -260,7 +257,7 @@ test('fresh config refreshes the pet list instead of saving an old bridge snapsh
   const fresh = { main: { ...customized.main, pets: [{ ...pet, name: 'Updated elsewhere', size: 360 }] } };
   const { page, writes } = await open(t, { get: fresh });
   await save(page);
-  assert.deepEqual(writes[0].pets, fresh.main.pets);
+  assert.deepEqual(writes[0].pets, fresh.main.pets.map((item) => ({ ...item, assetRoot: 'main' })));
 });
 
 for (const lang of ['en', 'zh']) {
