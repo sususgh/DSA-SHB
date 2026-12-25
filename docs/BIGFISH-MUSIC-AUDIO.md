@@ -10,6 +10,18 @@ The BigFish 2.0 console now has a music workflow that reuses the existing deskto
 - A separate action copies an original-song brief for the active DSH model, requesting new lyrics, song structure, BPM, key, chord progression, and a melody sketch.
 - Neither action claims to perform audio fingerprint matching or generate a sung audio file.
 
+## DSH native conversation bridge
+
+The BigFish console now uses the host's active DSH Agent rather than its standalone pet-chat history for this path:
+
+- A user message observed in a root DSH session establishes the most recently active session ID.
+- BigFish text is wrapped with DSH's `createUserMessage()` and delivered through `ctx.agents.get(sessionId).followup()`.
+- Committed user and assistant text events from that session are mirrored back to the console through a bounded in-memory event buffer.
+- The event feed is session-scoped, contains text blocks only, and is cleared when the plugin is unloaded. It does not persist a second transcript.
+- If no live session has been observed, BigFish reports that the user must first send a message in DSH's native chat. It does not silently create a new session.
+
+This is the first text-only bridge slice. Image-plus-description delivery, audio-result delivery, and runtime verification remain open work; the current bridge must not be described as having completed those paths.
+
 ## Provider boundaries
 
 The existing DSH chat API and speech services are reused. They are not music-generation services.
