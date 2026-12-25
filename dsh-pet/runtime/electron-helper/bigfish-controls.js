@@ -234,14 +234,15 @@
       };
       const analyzeVisionFrame = async (frame, source = 'live') => {
         if (!frame || typeof frame.dataUrl !== 'string' || visionInFlight) return;
-        const match = /^data:(image\\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
+        const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
         if (!match) { visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。'; return; }
         visionInFlight = true;
         visionAbort = new AbortController();
         const capturedAt = Number(frame.capturedAt) || Date.now();
+        lastVisionFrameAt = capturedAt;
         gameState.textContent = '画面已采集，正在通过 DSH 当前 API 请求视觉分析…';
         try {
-          const response = await fetch(BASE + '/chat?pet=' + encodeURIComponent(this.pet.id), {
+          const response = await fetch(BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id), {
             method: 'POST', headers: { 'content-type': 'application/json' }, signal: visionAbort.signal,
             body: JSON.stringify({
               text: '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' + source + '。',
@@ -253,8 +254,25 @@
           const resultText = typeof payload.text === 'string' ? payload.text : '';
           if (!resultText) throw new Error('DSH API 已响应但没有视觉分析文本；请检查当前模型是否支持图片输入。');
           visionOutput.textContent = resultText;
-          lastVisionFrameAt = capturedAt;
           gameState.textContent = 'AI 已分析画面 · ' + new Date(capturedAt).toLocaleTimeString() + ' · DSH API 正常';
+          const learningEnabled = capabilityButtons.get('backgroundLearning')?.getAttribute('aria-pressed') === 'true';
+          const now = Date.now();
+          if (learningEnabled && now - (this.bigFishLastLearningAt || 0) >= 60_000 && resultText !== this.bigFishLastLearningSummary) {
+            const learningResponse = await fetch(BASE + '/neural-memory/candidates', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                id: 'vision-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+                sessionId: 'desktop-vision-' + now.toString(36), topicId: 'desktop-observation', now,
+                evidence: [{ modality: 'text', sourceId: 'bigfish-live-vision', observedAt: capturedAt,
+                  modelId: 'dsh-active-model', confidence: 0.65, summary: resultText }],
+              }),
+            });
+            const learningPayload = await learningResponse.json();
+            if (!learningResponse.ok || learningPayload.ok === false) throw new Error(learningPayload.message || '视觉学习候选保存失败');
+            this.bigFishLastLearningAt = now;
+            this.bigFishLastLearningSummary = resultText;
+            gameState.textContent += ' · 已加入待审核学习记忆';
+          }
         } catch (error) {
           if (error && error.name === 'AbortError') return;
           const message = String((error && error.message) || error);
@@ -544,6 +562,7 @@
         }
       };
 
+      this.bigFishStopVisionAnalysis = stopVisionAnalysis;
       this.bigFishUpdateStatus = updateStatus;
       this.bigFishStatusUnsubscribe = window.petBridge.onBigFishStatus(updateStatus);
       this.bigFishFrameUnsubscribe = window.petBridge.onGameFrame((frame) => {
@@ -721,6 +740,7 @@
       void refreshMemory();
 
       stopAll.addEventListener('click', async () => {
+        stopVisionAnalysis();
         try {
           try {
             await window.petBridge.stopGameObserver();
@@ -843,6 +863,8 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
+      this.bigFishStopVisionAnalysis?.();
+      this.bigFishStopVisionAnalysis = null;
       this.stopBigFishAudioCapture();
       void window.petBridge?.stopBigFishInput?.().catch(() => {});
       this.bigFishPanel.remove();
