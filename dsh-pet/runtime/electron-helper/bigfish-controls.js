@@ -287,6 +287,86 @@
         }
       });
 
+      panel.appendChild(make('div', 'bf-section', '无人值守技能进化 · 自动联网研究'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '开启后，大肥鱼会通过当前 DSH 原生 Agent 和已配置的公开网页搜索/浏览工具，每 15 分钟研究一个新技能或知识主题；每天最多 24 次。研究摘要与来源保存在本机神经记忆库，作为待审核记忆，不会下载或执行网页代码。',
+        ),
+      );
+      const skillControlConfirmLabel = make('label', 'bf-muted');
+      const skillControlConfirm = make('input');
+      skillControlConfirm.type = 'checkbox';
+      skillControlConfirmLabel.append(skillControlConfirm, document.createTextNode(' 我已在 DSH 电脑客户端打开电脑控制能力，并确认当前原生对话会话正在运行。'));
+      panel.appendChild(skillControlConfirmLabel);
+      const skillLearningActions = make('div', 'bf-actions');
+      const startSkillLearning = button('开启无人值守学习', 'bf-primary');
+      const stopSkillLearning = button('停止学习', 'bf-danger');
+      stopSkillLearning.disabled = true;
+      skillLearningActions.append(startSkillLearning, stopSkillLearning);
+      panel.appendChild(skillLearningActions);
+      const skillLearningState = make('div', 'bf-muted', '无人值守学习已关闭。DSH 客户端与电脑控制确认后才可启动。');
+      panel.appendChild(skillLearningState);
+      let skillLearningHeartbeat = null;
+      const sendSkillLearningConsent = async (enabled) => {
+        const response = await fetch(BASE + '/skill-learning-consent', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+        });
+        const payload = await response.json();
+        if (!response.ok || payload.ok !== true) throw new Error(payload.message || '无人值守学习授权失败');
+        return payload.state;
+      };
+      const stopAutonomousSkillLearning = async (notifyHost = true) => {
+        if (skillLearningHeartbeat) clearInterval(skillLearningHeartbeat);
+        skillLearningHeartbeat = null;
+        if (notifyHost) {
+          try {
+            await sendSkillLearningConsent(false);
+          } catch (_) {}
+        }
+        startSkillLearning.disabled = !skillControlConfirm.checked;
+        stopSkillLearning.disabled = true;
+        skillLearningState.textContent = '无人值守学习已停止；本机已保存的学习记忆不会删除。';
+      };
+      skillControlConfirm.addEventListener('change', () => {
+        startSkillLearning.disabled = !skillControlConfirm.checked || Boolean(skillLearningHeartbeat);
+      });
+      startSkillLearning.disabled = true;
+      startSkillLearning.addEventListener('click', async () => {
+        if (!skillControlConfirm.checked) {
+          skillLearningState.textContent = '请先确认 DSH 电脑客户端和电脑控制能力已开启。';
+          return;
+        }
+        startSkillLearning.disabled = true;
+        skillLearningState.textContent = '正在连接当前 DSH 会话并申请无人值守学习租约…';
+        try {
+          const state = await sendSkillLearningConsent(true);
+          skillLearningState.textContent =
+            '已启动：当前 DSH Agent 负责公开网页搜索与研究；每 15 分钟一项，每日最多 24 项。已保存 ' +
+            state.learnedToday +
+            ' 项研究任务。';
+          stopSkillLearning.disabled = false;
+          skillLearningHeartbeat = setInterval(async () => {
+            try {
+              const renewed = await sendSkillLearningConsent(true);
+              skillLearningState.textContent =
+                '无人值守学习运行中 · 今日已提交 ' + renewed.learnedToday + ' 项 · 记忆保存在本机。';
+            } catch (error) {
+              await stopAutonomousSkillLearning(false);
+              skillLearningState.textContent =
+                'DSH 会话或授权已失效，自动停止：' + String((error && error.message) || error);
+            }
+          }, 10_000);
+        } catch (error) {
+          startSkillLearning.disabled = !skillControlConfirm.checked;
+          skillLearningState.textContent = '启动失败：' + String((error && error.message) || error);
+        }
+      });
+      stopSkillLearning.addEventListener('click', () => void stopAutonomousSkillLearning(true));
+
       const capabilityButtons = new Map();
       let inputLeaseActive = false;
       for (const item of CAPABILITIES) {
@@ -941,6 +1021,7 @@
       void refreshMemory();
 
       stopAll.addEventListener('click', async () => {
+        await stopAutonomousSkillLearning(true);
         try {
           try {
             await window.petBridge.stopGameObserver();
