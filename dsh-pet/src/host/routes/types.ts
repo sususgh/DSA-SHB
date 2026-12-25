@@ -165,6 +165,8 @@ export interface PetRouteDeps {
     | { ok: true; sessionId: string; messageId: string }
     | { ok: false; message: string }
   >;
+  /** 读取当前 DSH 会话中已提交的用户/助手文本事件，按本地游标增量返回。 */
+  readonly getBigFishEvents: (after: number) => Array<{ id: number; role: 'user' | 'assistant'; text: string; time: number }>;
   /** 与本机宠物对话；image 缺省 = 纯文本，数据路径与加入图片前一致。 */
   readonly chatWithPet: (petId: string, text: string, image?: PetImageRef) => Promise<GeneratedReply>;
   /** 删除该宠物的对话记忆：ts 缺省 = 清空全部，否则只删命中的轮（成对）。 */
