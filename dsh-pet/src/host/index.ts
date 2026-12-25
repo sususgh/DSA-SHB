@@ -111,13 +111,40 @@ export function apply(ctx: any): void {
   // 大肥鱼的文本输入直接进入最近一条由用户发起的 DSH 原生会话。
   // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
   let activeBigFishSessionId: string | undefined;
+  let bigFishEventCursor = 0;
+  const bigFishEventBuffer: Array<{ id: number; role: 'user' | 'assistant'; text: string; time: number }> = [];
+  const getBigFishEvents = (after: number) => bigFishEventBuffer.filter((event) => event.id > after);
+  const appendBigFishEvent = (role: 'user' | 'assistant', text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    bigFishEventBuffer.push({ id: ++bigFishEventCursor, role, text: clean.slice(0, 8000), time: Date.now() });
+    if (bigFishEventBuffer.length > 100) bigFishEventBuffer.splice(0, bigFishEventBuffer.length - 100);
+  };
   ctx.effect(() => {
     const dispose = ctx.on('session/event', (session: unknown, event: unknown) => {
-      const item = event as { type?: string; data?: { source?: { kind?: string } } } | null;
-      if (item?.type !== 'user/message' || item.data?.source?.kind !== 'user') return;
+      const item = event as {
+        type?: string;
+        data?: {
+          source?: { kind?: string };
+          content?: Array<{ type?: string; text?: string }>;
+          message?: { content?: Array<{ type?: string; text?: string }> };
+        };
+      } | null;
+      if (!item) return;
       const subject = session as { id?: unknown; header?: { id?: unknown } } | null;
-      const id = String(subject?.header?.id ?? subject?.id ?? '');
-      if (id && id !== 'unknown') activeBigFishSessionId = id;
+      const sessionId = String(subject?.header?.id ?? subject?.id ?? '');
+      if (!sessionId || sessionId === 'unknown') return;
+      if (item.type === 'user/message' && item.data?.source?.kind === 'user') {
+        activeBigFishSessionId = sessionId;
+      }
+      if (sessionId !== activeBigFishSessionId) return;
+      const role = item.type === 'user/message' ? 'user' : item.type === 'assistant/message' ? 'assistant' : undefined;
+      if (!role) return;
+      const message = role === 'user' ? item.data : item.data?.message;
+      const content = message?.content;
+      if (!Array.isArray(content)) return;
+      const text = content.filter((block) => block?.type === 'text' && typeof block.text === 'string').map((block) => block.text).join('');
+      appendBigFishEvent(role, text);
     });
     return () => {
       dispose();
@@ -234,6 +261,7 @@ export function apply(ctx: any): void {
     ...sessionNotify,
     ctx,
     sendToActiveSession,
+    getBigFishEvents,
     todos,
     gameLearning,
     neuralMemory,
