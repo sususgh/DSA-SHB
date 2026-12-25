@@ -3888,6 +3888,62 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/bigfish/learn:
+    post:
+      tags: [NeuralMemory]
+      operationId: learnBigFishContent
+      summary: 通过当前 DSH 原生对话学习资料并保存本地长期记忆
+      description: |
+        将用户提交的资料发送到当前活动 DSH 原生 Agent 会话，复用该会话的模型、API 凭据和工具；
+        不创建第二套 API 或独立聊天历史。同时将原始资料按不超过 1000 字的分段写入本机
+        bigfish-neural-memory.json，并标记为用户主动保存的已验证记忆。这里保存的是本地记忆，
+        不代表修改或训练模型权重。需先在 DSH 原生聊天中建立活动会话。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                topicId:
+                  type: string
+                  maxLength: 128
+                  default: general
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+                  description: 用户主动提交、希望模型学习并持久保存的资料。
+      responses:
+        "200":
+          description: 学习任务已投递到 DSH 原生会话，原始资料已写入本地记忆；业务失败使用 ok=false。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  sessionId:
+                    type: string
+                  messageId:
+                    type: string
+                  savedMemories:
+                    type: integer
+                  topicId:
+                    type: string
+                  reason:
+                    type: string
+                  message:
+                    type: string
+        "400":
+          description: 请求体不是合法 JSON。
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/bigfish/events:
     get:
       tags: [Action]
