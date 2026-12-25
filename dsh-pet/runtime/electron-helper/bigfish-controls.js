@@ -173,6 +173,31 @@
       panel.appendChild(nativeChatActions);
       const nativeChatState = make('div', 'bf-muted', '等待发送。请先在 DSH 原生聊天中发过一条消息，以便确定当前会话。');
       panel.appendChild(nativeChatState);
+      const nativeChatLog = make('div', 'bf-memory-card');
+      nativeChatLog.textContent = '正在同步当前 DSH 会话…';
+      panel.appendChild(nativeChatLog);
+      let nativeChatCursor = 0;
+      const refreshNativeChat = async () => {
+        try {
+          const response = await fetch(BASE + '/bigfish/events?after=' + nativeChatCursor, { cache: 'no-store' });
+          const payload = await response.json();
+          if (!response.ok || payload.ok !== true) throw new Error(payload.message || '会话同步失败');
+          for (const event of payload.events || []) {
+            nativeChatCursor = Math.max(nativeChatCursor, Number(event.id) || 0);
+            const line = make('p', 'bf-muted');
+            line.textContent = (event.role === 'assistant' ? '大肥鱼 / DSH：' : '你：') + event.text;
+            nativeChatLog.appendChild(line);
+          }
+          if (nativeChatLog.childElementCount > 40) {
+            while (nativeChatLog.childElementCount > 40) nativeChatLog.firstElementChild.remove();
+          }
+          if (!nativeChatLog.childElementCount) nativeChatLog.textContent = '等待当前 DSH 会话的新消息…';
+        } catch (error) {
+          nativeChatState.textContent = '同步 DSH 消息失败：' + String((error && error.message) || error);
+        }
+      };
+      void refreshNativeChat();
+      this.bigFishNativeChatTimer = setInterval(() => void refreshNativeChat(), 1500);
       nativeChatSend.addEventListener('click', async () => {
         const text = nativeChatInput.value.trim();
         if (!text) {
@@ -960,6 +985,8 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
+      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      this.bigFishNativeChatTimer = null;
       this.stopBigFishAudioCapture();
       void window.petBridge?.stopBigFishInput?.().catch(() => {});
       this.bigFishPanel.remove();
