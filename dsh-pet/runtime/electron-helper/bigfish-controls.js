@@ -237,6 +237,56 @@
         }
       });
 
+      panel.appendChild(make('div', 'bf-section', '持续学习 · API 对话 + 本地长期记忆'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '把新资料交给当前 DSH 原生对话模型学习，沿用当前会话、模型、API 配置和工具；资料会分段保存到本机神经记忆文件，插件重启后仍保留。不会另开 API 或另建聊天服务。',
+        ),
+      );
+      const learningTopic = make('input');
+      learningTopic.placeholder = '学习主题（例如：生物学、编程、世界历史）';
+      learningTopic.value = 'general';
+      panel.appendChild(learningTopic);
+      const learningContent = make('textarea');
+      learningContent.placeholder = '粘贴要学习的新知识、笔记或资料（单次最多 8000 字）…';
+      learningContent.maxLength = 8000;
+      panel.appendChild(learningContent);
+      const learningActions = make('div', 'bf-actions');
+      const learnAndRemember = button('调用当前 DSH API 学习并保存记忆', 'bf-primary');
+      learningActions.appendChild(learnAndRemember);
+      panel.appendChild(learningActions);
+      const learningState = make('div', 'bf-muted', '等待学习内容。每次成功学习都会增加本地长期记忆。');
+      panel.appendChild(learningState);
+      learnAndRemember.addEventListener('click', async () => {
+        const content = learningContent.value.trim();
+        const topicId = learningTopic.value.trim() || 'general';
+        if (!content) {
+          learningState.textContent = '请先粘贴要学习的内容。';
+          return;
+        }
+        learnAndRemember.disabled = true;
+        learningState.textContent = '正在通过当前 DSH 原生对话/API 学习，并写入本地记忆…';
+        try {
+          const response = await fetch(BASE + '/bigfish/learn', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ topicId, content }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok !== true) throw new Error(payload.message || '学习请求失败');
+          learningContent.value = '';
+          learningState.textContent =
+            '学习任务已发送到当前 DSH 会话；' + payload.savedMemories + ' 段资料已保存到本机长期记忆。';
+          await refreshMemory();
+        } catch (error) {
+          learningState.textContent = '学习或本地保存失败：' + String((error && error.message) || error);
+        } finally {
+          learnAndRemember.disabled = false;
+        }
+      });
+
       const capabilityButtons = new Map();
       let inputLeaseActive = false;
       for (const item of CAPABILITIES) {
