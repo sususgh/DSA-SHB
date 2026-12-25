@@ -148,6 +148,7 @@ export function apply(ctx: any): void {
       const header = subject?.header as { origin?: unknown; delegationDepth?: unknown } | undefined;
       if (header?.origin === 'subagent' || (typeof header?.delegationDepth === 'number' && header.delegationDepth > 0)) return;
       if (item.type === 'user/message' && item.data?.source?.kind === 'user') {
+        if (activeBigFishSessionId !== sessionId) bigFishEventBuffer.length = 0;
         activeBigFishSessionId = sessionId;
       }
       if (sessionId !== activeBigFishSessionId) return;
