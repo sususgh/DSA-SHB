@@ -161,7 +161,7 @@ export interface PetRouteDeps {
   /** 单次对话保留的轮数。 */
   readonly memoryRounds: (conf: Record<string, unknown>) => number;
   /** 将大肥鱼文本送入当前 DSH 原生 Agent 会话；不创建独立聊天历史。 */
-  readonly sendToActiveSession: (text: string) => Promise<
+  readonly sendToActiveSession: (text: string, image?: PetImageRef) => Promise<
     | { ok: true; sessionId: string; messageId: string }
     | { ok: false; message: string }
   >;
