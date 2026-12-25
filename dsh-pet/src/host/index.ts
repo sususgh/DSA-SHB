@@ -3,7 +3,8 @@
  * 装配顺序不能改：`getHandlePetRoute` 惰性取用（`httpRoute` 在本函数后段才创建），`startHelper` 必须最后调用。
  * @module dsh-pet/src/host/index
  */
-import { createUserMessage } from '@deepseek-ai/dsh-llm';
+import { createUserMessage, type ContentBlock } from '@deepseek-ai/dsh-llm';
+import type { PetImageRef } from './image-attachment.ts';
 import { createHostSetup } from './plugin/setup.ts';
 import { readAllConfig } from './config.ts';
 import { currentEnvironment, setCityProvider } from './environment.ts';
@@ -167,7 +168,7 @@ export function apply(ctx: any): void {
     };
   }, 'dsh-pet: BigFish active native session');
 
-  const sendToActiveSession = async (text: string) => {
+  const sendToActiveSession = async (text: string, image?: PetImageRef) => {
     const sessionId = activeBigFishSessionId;
     if (!sessionId) {
       return { ok: false as const, message: '尚未检测到当前 DSH 会话。请先在 DSH 原生聊天中发送一条消息，再从大肥鱼发送。' };
@@ -176,8 +177,15 @@ export function apply(ctx: any): void {
     if (!agent) {
       return { ok: false as const, message: '当前 DSH 会话已不在运行，请在 DSH 中重新打开会话后再试。' };
     }
+    const content: ContentBlock[] = [{ type: 'text', text }];
+    if (image) {
+      content.push({
+        type: 'image',
+        attachment: image as unknown as Extract<ContentBlock, { type: 'image' }>['attachment'],
+      });
+    }
     const message = createUserMessage({
-      content: [{ type: 'text', text }],
+      content,
       source: { kind: 'user' },
     });
     agent.followup(message);
