@@ -194,6 +194,17 @@ export function apply(ctx: any): void {
     ...petLookup,
     ...workStatusBridge,
     ...chatMemory,
+    // 实时视觉请求复用 DSH 当前模型选择与凭据，但不读取/写入普通聊天历史。
+    analyzeVisionImage: async (_petId: string, userText: string, image: import('./image-attachment.ts').PetImageRef) =>
+      generateChat({
+        ctx,
+        system: '你是大肥鱼的实时视觉观察模块。请准确描述图像中可见的桌面、应用、游戏或网页视频内容；提取清晰可读的重要文字，区分事实与推测，不要声称看到了图像中不存在的内容。回答简洁、具体。',
+        history: [],
+        userText,
+        pool: [],
+        actions: [],
+        image,
+      }),
     ...balancePoll,
     ...desktopHelper,
     ...sessionNotify,
