@@ -337,7 +337,14 @@ test('model picker remains anchored while the responsive settings panel is scrol
         return {
           scrollY,
           trigger: { left: trigger.left, top: trigger.top, bottom: trigger.bottom, width: trigger.width },
-          panel: { left: panel.left, top: panel.top, right: panel.right, bottom: panel.bottom, width: panel.width, height: panel.height },
+          panel: {
+            left: panel.left,
+            top: panel.top,
+            right: panel.right,
+            bottom: panel.bottom,
+            width: panel.width,
+            height: panel.height,
+          },
           position: style.position,
           styleTop: style.top,
           styleBottom: style.bottom,
