@@ -7,12 +7,15 @@ petBridge.current = window.initialConfig.main.pets;
 petBridge.template = petBridge.current[0];
 const language = new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh' : 'en';
 const dictionary = dicts[language] ?? dicts.en;
-const Section = makePetConfigSection({
-  h: jsx,
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  t: (key) => dictionary[key] ?? key,
-}, {});
+const Section = makePetConfigSection(
+  {
+    h: jsx,
+    useState,
+    useEffect,
+    useRef,
+    useCallback,
+    t: (key) => dictionary[key] ?? key,
+  },
+  {},
+);
 createRoot(document.getElementById('root')).render(jsx(Section, {}));
