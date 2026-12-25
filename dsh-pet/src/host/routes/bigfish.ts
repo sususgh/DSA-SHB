@@ -5,7 +5,7 @@
  * it never creates a second chat history or calls a model provider directly.
  * @module dsh-pet/src/host/routes/bigfish
  */
-import { parseImageAttachment, type PetImageSink } from '../image-attachment.ts';
+import { parseImageAttachment, type PetImageRef, type PetImageSink } from '../image-attachment.ts';
 import type { PetRouteDeps, RouteHandler } from './types.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
 
@@ -30,7 +30,7 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
   if (!text) return failResult('bad-request', '消息为空');
   if (text.length > 8000) return failResult('bad-request', '消息过长（限 8000 字）');
 
-  let image;
+  let image: PetImageRef | undefined;
   if (parsed.attachment !== undefined) {
     const admitted = parseImageAttachment(parsed.attachment);
     if (!admitted.ok) return failResult('bad-request', admitted.message);
