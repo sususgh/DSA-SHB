@@ -8,6 +8,7 @@ on:
       - '.github/workflows/bigfish-format-fix.yml'
       - 'openapi.yaml'
       - 'dsh-pet/scripts/tests/settings.fixture.js'
+      - 'dsh-pet/scripts/tests/settings.test.mjs'
 
 permissions:
   contents: write
