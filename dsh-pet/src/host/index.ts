@@ -116,7 +116,7 @@ export function apply(ctx: any): void {
   // 大肥鱼的文本输入直接进入最近一条由用户发起的 DSH 原生会话。
   // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
   let activeBigFishSessionId: string | undefined;
-  let skillLearningWorker: AutonomousSkillLearningWorker | undefined;
+  const skillLearningWorkerRef: { current?: AutonomousSkillLearningWorker } = {};
   let bigFishEventCursor = 0;
   const bigFishEventBuffer: Array<{
     id: number;
@@ -168,7 +168,7 @@ export function apply(ctx: any): void {
         .map((block) => block.text)
         .join('');
       appendBigFishEvent(role, text);
-      if (role === 'assistant') skillLearningWorker?.observeAssistantMessage(sessionId, text);
+      if (role === 'assistant') skillLearningWorkerRef.current?.observeAssistantMessage(sessionId, text);
     });
     return () => {
       dispose();
@@ -221,7 +221,7 @@ export function apply(ctx: any): void {
     getActiveSessionId: () =>
       activeBigFishSessionId && ctx.agents.get(activeBigFishSessionId) ? activeBigFishSessionId : undefined,
   });
-  skillLearningWorker = autonomousSkillLearning;
+  skillLearningWorkerRef.current = autonomousSkillLearning;
   ctx.effect(
     () => () => autonomousSkillLearning.stop(),
     'dsh-pet: BigFish autonomous skill learning lifecycle',
