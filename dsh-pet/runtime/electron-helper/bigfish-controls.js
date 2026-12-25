@@ -596,12 +596,26 @@
 
       close.addEventListener('click', () => this.closeBigFishPanel());
       captureButton.addEventListener('click', async () => {
+        captureButton.disabled = true;
+        gameState.textContent = '正在截取桌面，并把截图与说明作为同一条消息发送到 DSH 原生聊天…';
         try {
-          const encoded = await this.captureEncoded();
-          this.closeBigFishPanel();
-          this.showChatFromMenu(undefined, encoded);
+          const frame = await window.petBridge.captureScreen();
+          if (!frame || !frame.data) throw new Error('没有取得桌面截图');
+          const response = await fetch(BASE + '/bigfish/chat', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              text: '请分析这张当前桌面截图。先描述可见窗口、应用、主要内容和明显变化；如果画面属于游戏，再分析当前局面与下一步可行操作。不要推测截图中没有显示的信息。',
+              attachment: { mediaType: frame.mediaType, data: frame.data },
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok || result.ok !== true) throw new Error(result.message || 'DSH 原生会话未接受截图');
+          gameState.textContent = '截图和文字说明已作为同一条消息送入 DSH 原生会话。';
         } catch (error) {
-          statusLine.textContent = '截屏失败：' + String((error && error.message) || error);
+          gameState.textContent = '截图发送失败：' + String((error && error.message) || error);
+        } finally {
+          captureButton.disabled = false;
         }
       });
       refreshWindows.addEventListener('click', async () => {
