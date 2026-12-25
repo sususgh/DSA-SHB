@@ -164,7 +164,7 @@ test('config save errors: write failures keep edits visible and allow a retry', 
 
 test('config save errors: validation failures explain the rejected configuration', async (t) => {
   const { page } = await open(t, {
-    put: (route) => route.fulfill({ status: 400, json: { error: 'invalid pet config' } }),
+    put: (route) => route.fulfill({ json: { ok: false, reason: 'bad-request', message: 'invalid pet config' } }),
   });
   await save(page);
   await page
@@ -210,7 +210,7 @@ test('pending config prevents editing and saving placeholder defaults', async (t
     },
   });
   try {
-    assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).first().isDisabled(), true);
     assert.equal(await page.locator('input[type=text]').first().isDisabled(), true);
     assert.deepEqual(writes, []);
   } finally {
@@ -250,7 +250,10 @@ test('Sync updates all controls so a subsequent Save preserves the restored defa
   await page.getByRole('button', { name: 'Sync', exact: true }).last().click();
   await save(page);
   assert.equal(writes.length, 2);
-  for (const [key, value] of Object.entries(defaults.main)) assert.deepEqual(writes[1][key], value, key);
+  for (const [key, value] of Object.entries(defaults.main)) {
+    const expected = key === 'pets' ? value.map((item) => ({ ...item, assetRoot: 'main' })) : value;
+    assert.deepEqual(writes[1][key], expected, key);
+  }
 });
 
 test('fresh config refreshes the pet list instead of saving an old bridge snapshot', async (t) => {
