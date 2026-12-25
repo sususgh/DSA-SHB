@@ -436,6 +436,8 @@
       let liveVisionBusy = false;
       const stopLiveVision = () => {
         if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
+      if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
+      this.bigFishLiveAudioTimer = undefined;
         this.bigFishLiveVisionTimer = undefined;
         liveVisionStart.disabled = false;
         liveVisionStop.disabled = true;
@@ -586,9 +588,12 @@
       const audioActions = make('div', 'bf-actions');
       const refreshAudioSources = button('刷新音频源');
       const captureAudio = button('识别 5 秒系统声音', 'bf-primary');
+      const liveAudioStart = button('开始持续听觉识别', 'bf-primary');
+      const liveAudioStop = button('停止持续听觉', 'bf-danger');
       refreshAudioSources.disabled = true;
       captureAudio.disabled = true;
-      audioActions.append(refreshAudioSources, captureAudio);
+      liveAudioStop.disabled = true;
+      audioActions.append(refreshAudioSources, captureAudio, liveAudioStart, liveAudioStop);
       panel.appendChild(audioActions);
       const audioSourceSelect = make('select');
       audioSourceSelect.setAttribute('aria-label', '选择系统音频来源');
@@ -600,8 +605,55 @@
       panel.appendChild(audioTranscript);
       const copyAudioTranscript = button('复制识别文字');
       panel.appendChild(copyAudioTranscript);
-      const audioState = make('div', 'bf-muted', '系统声音尚未采集。');
+      const audioState = make('div', 'bf-muted', '系统声音尚未采集。持续识别仅处理你选择的音频源。');
       panel.appendChild(audioState);
+      let liveAudioBusy = false;
+      const stopLiveAudio = () => {
+        if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
+        this.bigFishLiveAudioTimer = undefined;
+        liveAudioStart.disabled = false;
+        liveAudioStop.disabled = true;
+      };
+      liveAudioStop.addEventListener('click', () => {
+        stopLiveAudio();
+        audioState.textContent = '已停止持续听觉识别。';
+      });
+      liveAudioStart.addEventListener('click', () => {
+        if (capabilityButtons.get('systemAudio')?.getAttribute('aria-pressed') !== 'true') {
+          audioState.textContent = '请先开启系统声音权限。';
+          return;
+        }
+        if (!audioSourceSelect.value) {
+          audioState.textContent = '请先刷新并选择要识别的系统音频源。';
+          return;
+        }
+        stopLiveAudio();
+        liveAudioStart.disabled = true;
+        liveAudioStop.disabled = false;
+        audioState.textContent = '持续听觉已启动：每 7 秒采集一个 5 秒片段，识别后送入当前 DSH 原生聊天。';
+        const analyzeAudioChunk = async () => {
+          if (liveAudioBusy || !audioSourceSelect.value) return;
+          liveAudioBusy = true;
+          try {
+            const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+            if (transcript.trim()) {
+              audioTranscript.value = transcript;
+              await sendToNativeDsh(
+                '【大肥鱼实时听觉识别】以下是刚刚采集的系统音频转写。请判断它更像语音、对话、音乐歌词还是其他声音线索；若是音乐，分析可辨识的风格、节奏、乐器与歌词线索，明确不确定性；若是语音，提炼重点并回答。请将结果整理成可读答案。\n\n识别文字：\n' + transcript,
+              );
+              audioState.textContent = '持续听觉分析中 · 最近片段已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
+            } else {
+              audioState.textContent = '最近片段没有识别到清晰语音/歌词，继续监听所选来源。';
+            }
+          } catch (error) {
+            audioState.textContent = '持续听觉识别失败：' + String((error && error.message) || error);
+          } finally {
+            liveAudioBusy = false;
+          }
+        };
+        void analyzeAudioChunk();
+        this.bigFishLiveAudioTimer = setInterval(() => void analyzeAudioChunk(), 7000);
+      });
 
       panel.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
       panel.appendChild(
@@ -773,6 +825,7 @@
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.screenObservation !== true) stopLiveVision();
+        if (state.capabilities.systemAudio !== true) stopLiveAudio();
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
           audioState.textContent = '系统声音权限已撤销，采集已停止。';
