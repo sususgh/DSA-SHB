@@ -112,12 +112,22 @@ export function apply(ctx: any): void {
   // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
   let activeBigFishSessionId: string | undefined;
   let bigFishEventCursor = 0;
-  const bigFishEventBuffer: Array<{ id: number; role: 'user' | 'assistant'; text: string; time: number }> = [];
+  const bigFishEventBuffer: Array<{
+    id: number;
+    role: 'user' | 'assistant';
+    text: string;
+    time: number;
+  }> = [];
   const getBigFishEvents = (after: number) => bigFishEventBuffer.filter((event) => event.id > after);
   const appendBigFishEvent = (role: 'user' | 'assistant', text: string) => {
     const clean = text.trim();
     if (!clean) return;
-    bigFishEventBuffer.push({ id: ++bigFishEventCursor, role, text: clean.slice(0, 8000), time: Date.now() });
+    bigFishEventBuffer.push({
+      id: ++bigFishEventCursor,
+      role,
+      text: clean.slice(0, 8000),
+      time: Date.now(),
+    });
     if (bigFishEventBuffer.length > 100) bigFishEventBuffer.splice(0, bigFishEventBuffer.length - 100);
   };
   ctx.effect(() => {
@@ -134,6 +144,8 @@ export function apply(ctx: any): void {
       const subject = session as { id?: unknown; header?: { id?: unknown } } | null;
       const sessionId = String(subject?.header?.id ?? subject?.id ?? '');
       if (!sessionId || sessionId === 'unknown') return;
+      const header = subject?.header as { origin?: unknown; delegationDepth?: unknown } | undefined;
+      if (header?.origin === 'subagent' || (typeof header?.delegationDepth === 'number' && header.delegationDepth > 0)) return;
       if (item.type === 'user/message' && item.data?.source?.kind === 'user') {
         activeBigFishSessionId = sessionId;
       }
@@ -143,7 +155,10 @@ export function apply(ctx: any): void {
       const message = role === 'user' ? item.data : item.data?.message;
       const content = message?.content;
       if (!Array.isArray(content)) return;
-      const text = content.filter((block) => block?.type === 'text' && typeof block.text === 'string').map((block) => block.text).join('');
+      const text = content
+        .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+        .map((block) => block.text)
+        .join('');
       appendBigFishEvent(role, text);
     });
     return () => {
