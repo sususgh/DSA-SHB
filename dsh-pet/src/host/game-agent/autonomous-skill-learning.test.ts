@@ -51,6 +51,7 @@ describe('BigFish autonomous skill learning', () => {
       const items = await memory.list({ includeCandidates: true });
       assert.equal(items.length, 1);
       assert.equal(items[0].status, 'candidate');
+      assert.equal(items[0].evidence.length >= 3, true);
       assert.equal(items[0].topicId.startsWith('autonomous-skill-'), true);
       assert.equal((await memory.retrieve(items[0].topicId)).length, 0);
       worker.stop();
@@ -72,7 +73,10 @@ describe('BigFish autonomous skill learning', () => {
       await wait(20);
       const marker = sent.match(/BF-SKILL-RESULT-[a-z0-9-]+/)?.[0];
       assert.ok(marker);
-      worker.observeAssistantMessage('s', marker + ' A useful but uncited research summary with enough words to pass the length check.');
+      worker.observeAssistantMessage(
+        's',
+        marker + ' A useful but uncited research summary with enough words to pass the length check. ' + 'extra details '.repeat(12),
+      );
       assert.equal((await memory.list({ includeCandidates: true })).length, 0);
       worker.stop();
     } finally {
