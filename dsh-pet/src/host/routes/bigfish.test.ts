@@ -16,7 +16,7 @@ function deps(overrides: Partial<PetRouteDeps> = {}): PetRouteDeps {
     sendToActiveSession: async (text: string) => ({
       ok: true as const,
       sessionId: 'session-current',
-      messageId: 'message-1',
+      messageId: 'message-' + text.length,
     }),
     getBigFishEvents: (after: number) => [
       { id: 2, role: 'assistant' as const, text: 'reply', time: 20 },
