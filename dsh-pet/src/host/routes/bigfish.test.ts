@@ -6,6 +6,10 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NeuralMemoryStore } from '../game-agent/neural-memory-store.ts';
 
 import { handleBigFishRoutes } from './bigfish.ts';
 import type { RouteResult } from '../http.ts';
@@ -107,6 +111,45 @@ describe('handleBigFishRoutes', () => {
     const malformed = json(await call('POST', 'bigfish/chat', '{'));
     assert.equal(malformed.status, 400);
     assert.equal(malformed.obj.reason, 'invalid-json');
+  });
+
+  test('routes learning through the active DSH chat and persists source text locally', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bigfish-learn-'));
+    try {
+      const neuralMemory = new NeuralMemoryStore(join(dir, 'memory.json'));
+      let sent = '';
+      const dependencies = deps({
+        neuralMemory,
+        sendToActiveSession: async (text: string) => {
+          sent = text;
+          return { ok: true as const, sessionId: 'session-current', messageId: 'learn-message-1' };
+        },
+      });
+      const result = json(await call(
+        'POST',
+        'bigfish/learn',
+        JSON.stringify({ topicId: 'biology', content: 'Mitochondria produce most cellular ATP through oxidative phosphorylation.' }),
+        '',
+        dependencies,
+      ));
+      assert.equal(result.obj.ok, true);
+      assert.match(sent, /请学习并理解/);
+      assert.match(sent, /Mitochondria/);
+      assert.equal(result.obj.savedMemories, 1);
+      const memories = await neuralMemory.list();
+      assert.equal(memories.length, 1);
+      assert.equal(memories[0].status, 'verified');
+      assert.match(memories[0].evidence[0].summary, /oxidative phosphorylation/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects empty or oversized learning content', async () => {
+    const empty = json(await call('POST', 'bigfish/learn', JSON.stringify({ content: ' ' })));
+    assert.equal(empty.obj.reason, 'bad-request');
+    const oversized = json(await call('POST', 'bigfish/learn', JSON.stringify({ content: 'x'.repeat(8001) })));
+    assert.equal(oversized.obj.reason, 'bad-request');
   });
 
   test('returns only events newer than the requested cursor', async () => {
