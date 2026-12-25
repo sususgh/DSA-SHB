@@ -1255,7 +1255,9 @@
       if (!this.bigFishPanel) return;
       if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
       if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
+      if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
       this.bigFishLiveVisionTimer = undefined;
+      this.bigFishLiveAudioTimer = undefined;
       this.bigFishNativeChatTimer = null;
       this.stopBigFishAudioCapture();
       void window.petBridge?.stopBigFishInput?.().catch(() => {});
