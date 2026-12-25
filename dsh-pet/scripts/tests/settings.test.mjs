@@ -313,21 +313,39 @@ test('model picker remains anchored while the responsive settings panel is scrol
       return window.scrollY;
     }, scrollY);
     if (scrollY > 0 && actualScrollY < 1) continue;
-    await page.waitForFunction(() => {
-      const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
-      const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
-      const verticalGap = Math.min(
-        Math.abs(panel.top - (trigger.bottom + 4)),
-        Math.abs(panel.bottom - (trigger.top - 4)),
-      );
-      return (
-        panel.left >= 8 &&
-        panel.right <= innerWidth - 8 &&
-        verticalGap < 2 &&
-        panel.top >= 0 &&
-        panel.bottom <= innerHeight
-      );
-    });
+    try {
+      await page.waitForFunction(() => {
+        const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
+        const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
+        const verticalGap = Math.min(
+          Math.abs(panel.top - (trigger.bottom + 4)),
+          Math.abs(panel.bottom - (trigger.top - 4)),
+        );
+        return (
+          panel.left >= 8 &&
+          panel.right <= innerWidth - 8 &&
+          verticalGap < 2 &&
+          panel.top >= 0 &&
+          panel.bottom <= innerHeight
+        );
+      });
+    } catch (error) {
+      const geometry = await page.evaluate(() => {
+        const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
+        const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
+        const style = getComputedStyle(document.querySelector('.dsh-pet-mp__panel'));
+        return {
+          scrollY,
+          trigger: { left: trigger.left, top: trigger.top, bottom: trigger.bottom, width: trigger.width },
+          panel: { left: panel.left, top: panel.top, right: panel.right, bottom: panel.bottom, width: panel.width, height: panel.height },
+          position: style.position,
+          styleTop: style.top,
+          styleBottom: style.bottom,
+          viewport: { width: innerWidth, height: innerHeight },
+        };
+      });
+      throw new Error(error.message + '; geometry=' + JSON.stringify(geometry));
+    }
   }
   await page.getByRole('menuitemradio', { name: 'Follow current conversation' }).click();
   await save(page);
