@@ -25,7 +25,8 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
       return invalidJson();
     }
     const content = typeof raw.content === 'string' ? raw.content.trim() : '';
-    const topicId = typeof raw.topicId === 'string' && raw.topicId.trim() ? raw.topicId.trim().slice(0, 128) : 'general';
+    const topicId =
+      typeof raw.topicId === 'string' && raw.topicId.trim() ? raw.topicId.trim().slice(0, 128) : 'general';
     if (!content) return failResult('bad-request', '学习内容不能为空');
     if (content.length > 8000) return failResult('bad-request', '单次学习内容不能超过 8000 字');
     try {
@@ -36,28 +37,37 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
         content;
       const sent = await deps.sendToActiveSession(prompt);
       if (!sent.ok) return failResult('generate-error', sent.message);
-      const chunks = content.match(/[\\s\\S]{1,1000}/g) ?? [];
+      const chunks = content.match(/[\s\S]{1,1000}/g) ?? [];
       const now = Date.now();
       const saved = [];
       for (let index = 0; index < chunks.length; index += 1) {
-        const id = 'bigfish-learn-' + now.toString(36) + '-' + index.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        const id =
+          'bigfish-learn-' + now.toString(36) + '-' + index.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
         const item = await deps.neuralMemory.addCandidate({
           id,
           sessionId: sent.sessionId,
           topicId,
           now: now + index,
-          evidence: [{
-            modality: 'text',
-            sourceId: 'dsh-native-learning:' + sent.messageId + ':' + index,
-            observedAt: now,
-            modelId: 'dsh-active-conversation',
-            confidence: 1,
-            summary: chunks[index],
-          }],
+          evidence: [
+            {
+              modality: 'text',
+              sourceId: 'dsh-native-learning:' + sent.messageId + ':' + index,
+              observedAt: now,
+              modelId: 'dsh-active-conversation',
+              confidence: 1,
+              summary: chunks[index],
+            },
+          ],
         });
         saved.push(await deps.neuralMemory.verify(item.id, '用户明确发起学习；原始文本分段保存在本机神经记忆库。', now + index));
       }
-      return okResult({ ok: true, sessionId: sent.sessionId, messageId: sent.messageId, savedMemories: saved.length, topicId });
+      return okResult({
+        ok: true,
+        sessionId: sent.sessionId,
+        messageId: sent.messageId,
+        savedMemories: saved.length,
+        topicId,
+      });
     } catch (error) {
       deps.ctx.logger?.warn?.('[dsh-pet] BigFish learning failed: ' + (error instanceof Error ? error.message : String(error)));
       return failResult('generate-error', '学习请求已处理失败；请检查本地记忆存储和 DSH 会话状态');
