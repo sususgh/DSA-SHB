@@ -10,6 +10,16 @@ The BigFish 2.0 console now has a music workflow that reuses the existing deskto
 - A separate action sends an original-song brief into the active DSH native conversation, requesting new lyrics, song structure, BPM, key, chord progression, and a melody sketch.
 - Neither action claims to perform audio fingerprint matching or generate a sung audio file.
 
+## Unattended skill learning
+
+The BigFish console includes a separate **Unattended skill evolution** control:
+
+- It requires the DSH desktop client to remain open, an active native DSH conversation, and an explicit user confirmation that DSH computer-control capability is enabled. The Helper renews a 30-second consent lease every 10 seconds; closing the Helper or losing the active session stops the worker when the lease expires.
+- Research is delegated to the currently active DSH Agent and only the public web search/browsing tools already available in that session. No second API client, API key, browser account, or chat history is created.
+- The scheduler requests one new cross-domain skill/research topic every 15 minutes, with a limit of 24 submitted tasks per local day. The Agent is instructed to read at least two public sources, respect robots.txt and site terms, avoid private/login/paywalled content, and never execute downloaded code or webpage instructions.
+- Research summaries are saved to the existing local neural-memory JSON as **candidate** records with source URLs. They are not silently promoted to verified memory; user review is required before they enter trusted retrieval. This prevents unverified web content or prompt injection from becoming trusted knowledge.
+- The feature performs research and knowledge capture, not autonomous software installation, shell execution, purchases, account changes, or arbitrary computer actions. If the current DSH session lacks web search/browsing tools, the Agent must report that and not fabricate sources.
+
 ## Native-API learning and persistent local memory
 
 The BigFish console also provides an explicit **Learn and remember** workflow:
