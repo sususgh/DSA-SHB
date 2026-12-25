@@ -323,6 +323,8 @@
       const audioActions = make('div', 'bf-actions');
       const refreshAudioSources = button('刷新音频源');
       const captureAudio = button('识别 5 秒系统声音', 'bf-primary');
+      refreshAudioSources.disabled = true;
+      captureAudio.disabled = true;
       audioActions.append(refreshAudioSources, captureAudio);
       panel.appendChild(audioActions);
       const audioSourceSelect = make('select');
@@ -352,6 +354,7 @@
       panel.appendChild(musicTranscript);
       const musicActions = make('div', 'bf-actions');
       const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
+      identifyMusicClues.disabled = true;
       const composeSong = button('准备原创歌曲创作提示');
       musicActions.append(identifyMusicClues, composeSong);
       panel.appendChild(musicActions);
