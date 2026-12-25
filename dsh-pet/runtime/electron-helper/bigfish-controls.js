@@ -159,6 +159,47 @@
       const statusLine = make('div', 'bf-status', '正在读取能力状态…');
       panel.appendChild(statusLine);
 
+      panel.appendChild(make('div', 'bf-section', 'DSH 原生对话 · 共用当前会话'));
+      panel.appendChild(
+        make('p', 'bf-muted', '这里发送的文字会进入最近一条由你发起的 DSH 原生会话，继续使用 DSH 当前模型、工具和密钥。不会另建聊天记录。'),
+      );
+      const nativeChatInput = make('textarea');
+      nativeChatInput.placeholder = '给大肥鱼说句话……发送后会出现在 DSH 原生聊天里。';
+      nativeChatInput.setAttribute('aria-label', '发送到 DSH 原生会话');
+      panel.appendChild(nativeChatInput);
+      const nativeChatActions = make('div', 'bf-actions');
+      const nativeChatSend = button('发送到 DSH 原生聊天', 'bf-primary');
+      nativeChatActions.appendChild(nativeChatSend);
+      panel.appendChild(nativeChatActions);
+      const nativeChatState = make('div', 'bf-muted', '等待发送。请先在 DSH 原生聊天中发过一条消息，以便确定当前会话。');
+      panel.appendChild(nativeChatState);
+      nativeChatSend.addEventListener('click', async () => {
+        const text = nativeChatInput.value.trim();
+        if (!text) {
+          nativeChatState.textContent = '先输入要发送的内容。';
+          return;
+        }
+        nativeChatSend.disabled = true;
+        nativeChatState.textContent = '正在发送到 DSH 原生会话…';
+        try {
+          const response = await fetch(BASE + '/bigfish/chat', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text }),
+          });
+          const result = await response.json();
+          if (!response.ok || result.ok !== true) {
+            throw new Error(result.message || 'DSH 原生会话未接受这条消息');
+          }
+          nativeChatInput.value = '';
+          nativeChatState.textContent = '已进入 DSH 原生会话。消息 ID：' + result.messageId;
+        } catch (error) {
+          nativeChatState.textContent = '发送失败：' + String((error && error.message) || error);
+        } finally {
+          nativeChatSend.disabled = false;
+        }
+      });
+
       const capabilityButtons = new Map();
       let inputLeaseActive = false;
       for (const item of CAPABILITIES) {
