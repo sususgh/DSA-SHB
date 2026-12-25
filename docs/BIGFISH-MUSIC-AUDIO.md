@@ -6,8 +6,8 @@ The BigFish 2.0 console now has a music workflow that reuses the existing deskto
 
 - The user explicitly selects a desktop audio source and starts a five-second capture.
 - The captured audio is sent to the existing `POST /voice/hear` endpoint. The audio is processed in memory and is not written to neural memory.
-- The recognized text is shown in the console. A grounded analysis prompt can be copied for the active DSH chat; the model must say when the text is insufficient to identify a track.
-- A separate action copies an original-song brief for the active DSH model, requesting new lyrics, song structure, BPM, key, chord progression, and a melody sketch.
+- The recognized text is shown in the console and sent to the active DSH native conversation. Music clue analysis is performed by the current DSH model; it must say when the text is insufficient to identify a track.
+- A separate action sends an original-song brief into the active DSH native conversation, requesting new lyrics, song structure, BPM, key, chord progression, and a melody sketch.
 - Neither action claims to perform audio fingerprint matching or generate a sung audio file.
 
 ## DSH native conversation bridge
@@ -20,7 +20,7 @@ The BigFish console now uses the host's active DSH Agent rather than its standal
 - The event feed is session-scoped, contains text blocks only, and is cleared when the plugin is unloaded. It does not persist a second transcript.
 - If no live session has been observed, BigFish reports that the user must first send a message in DSH's native chat. It does not silently create a new session.
 
-This is the first text-only bridge slice. Image-plus-description delivery, audio-result delivery, and runtime verification remain open work; the current bridge must not be described as having completed those paths.
+BigFish now sends a user-selected desktop screenshot as a DSH image attachment together with its descriptive prompt in one user message. System-audio recognition sends the transcript text to the same active native session. Runtime verification remains open.
 
 ## Provider boundaries
 
