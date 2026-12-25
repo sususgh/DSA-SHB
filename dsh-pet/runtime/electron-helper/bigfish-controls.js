@@ -23,7 +23,7 @@
     {
       name: 'backgroundLearning',
       label: '后台学习',
-      detail: '仅把已校验的结构化游戏事件写成待审核记忆候选；每 10 秒续租，helper 关闭后 30 秒自动失效。',
+      detail: '在你明确开启后，将实时视觉分析摘要按频率限制写入待审核记忆候选；不保存原始画面内容到记忆。',
       active: true,
     },
     {
@@ -173,6 +173,7 @@
           control.addEventListener('click', async () => {
             try {
               if (item.name === 'screenObservation' && control.getAttribute('aria-pressed') === 'true') {
+                stopVisionAnalysis();
                 try {
                   await window.petBridge.stopGameObserver();
                 } catch (_) {}
@@ -865,6 +866,7 @@
       if (!this.bigFishPanel) return;
       this.bigFishStopVisionAnalysis?.();
       this.bigFishStopVisionAnalysis = null;
+      void window.petBridge?.stopGameObserver?.().catch(() => {});
       this.stopBigFishAudioCapture();
       void window.petBridge?.stopBigFishInput?.().catch(() => {});
       this.bigFishPanel.remove();
