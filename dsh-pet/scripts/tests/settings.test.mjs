@@ -240,11 +240,11 @@ for (const failure of ['http', 'network', 'malformed', 'null']) {
     assert.equal(writes.length, 1);
     for (const [key, value] of Object.entries(customized.main)) {
       const expected =
-      key === 'pets'
-        ? value.map((item) => ({ ...item, assetRoot: 'main' }))
-        : key === 'physics'
-          ? { ...value, hapticEnabled: true, tiltGravity: true, shakeThrow: true, dragSpring: true, flightTilt: true }
-          : value;
+        key === 'pets'
+          ? value.map((item) => ({ ...item, assetRoot: 'main' }))
+          : key === 'physics'
+            ? { ...value, hapticEnabled: true, tiltGravity: true, shakeThrow: true, dragSpring: true, flightTilt: true }
+            : value;
       assert.deepEqual(writes[0][key], expected, key);
     }
   });
