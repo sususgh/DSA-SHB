@@ -26,6 +26,7 @@ import type { TodoStore } from '../todo/store.ts';
 import type { GameLearningStore } from '../game-agent/game-learning.ts';
 import type { NeuralMemoryStore } from '../game-agent/neural-memory-store.ts';
 import type { GameEventLearningWorker } from '../game-agent/learning-worker.ts';
+import type { AutonomousSkillLearningWorker } from '../game-agent/autonomous-skill-learning.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
@@ -90,6 +91,8 @@ export interface PetRouteDeps {
   readonly neuralMemory: NeuralMemoryStore;
   /** Consent-leased local worker that turns structured game telemetry into untrusted memory candidates. */
   readonly learningWorker: GameEventLearningWorker;
+  /** Consent-leased autonomous research worker using the active DSH Agent and local memory. */
+  readonly skillLearning: AutonomousSkillLearningWorker;
   /** 工作状态联动快照。 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入用的固定会话 id。 */
