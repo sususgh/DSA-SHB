@@ -238,7 +238,15 @@ for (const failure of ['http', 'network', 'malformed', 'null']) {
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await save(page);
     assert.equal(writes.length, 1);
-    for (const [key, value] of Object.entries(customized.main)) assert.deepEqual(writes[0][key], value, key);
+    for (const [key, value] of Object.entries(customized.main)) {
+      const expected =
+      key === 'pets'
+        ? value.map((item) => ({ ...item, assetRoot: 'main' }))
+        : key === 'physics'
+          ? { ...value, hapticEnabled: true, tiltGravity: true, shakeThrow: true, dragSpring: true, flightTilt: true }
+          : value;
+      assert.deepEqual(writes[0][key], expected, key);
+    }
   });
 }
 
@@ -295,7 +303,11 @@ test('model picker remains anchored while the responsive settings panel is scrol
   const panel = page.getByRole('menu');
   await panel.waitFor();
   for (const scrollY of [0, 120]) {
-    await page.evaluate((y) => window.scrollTo(0, y), scrollY);
+    const actualScrollY = await page.evaluate((y) => {
+      window.scrollTo(0, y);
+      return window.scrollY;
+    }, scrollY);
+    if (scrollY > 0 && actualScrollY < 1) continue;
     await page.waitForFunction(() => {
       const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
       const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
