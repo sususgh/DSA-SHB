@@ -215,14 +215,15 @@ export function apply(ctx: any): void {
     return { ok: true as const, sessionId, messageId: message.id };
   };
 
-  skillLearningWorker = new AutonomousSkillLearningWorker({
+  const autonomousSkillLearning = new AutonomousSkillLearningWorker({
     memory: neuralMemory,
     sendToActiveSession: (text) => sendToActiveSession(text),
     getActiveSessionId: () =>
       activeBigFishSessionId && ctx.agents.get(activeBigFishSessionId) ? activeBigFishSessionId : undefined,
   });
+  skillLearningWorker = autonomousSkillLearning;
   ctx.effect(
-    () => () => skillLearningWorker?.stop(),
+    () => () => autonomousSkillLearning.stop(),
     'dsh-pet: BigFish autonomous skill learning lifecycle',
   );
 
@@ -322,7 +323,7 @@ export function apply(ctx: any): void {
     gameLearning,
     neuralMemory,
     learningWorker,
-    skillLearning: skillLearningWorker,
+    skillLearning: autonomousSkillLearning,
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。
