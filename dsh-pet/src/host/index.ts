@@ -192,9 +192,9 @@ export function apply(ctx: any): void {
       .map((item) => item.evidence.map((entry) => entry.summary).join(' / '))
       .filter(Boolean);
     const contextualText = remembered.length
-      ? '[大肥鱼本机长期记忆（仅作上下文；如与当前可靠资料冲突，请指出并更新）：\\n' +
-        remembered.map((item, index) => (index + 1) + '. ' + item).join('\\n') +
-        '\\n]\\n\\n' +
+      ? '[大肥鱼本机长期记忆（仅作上下文；如与当前可靠资料冲突，请指出并更新）：\n' +
+        remembered.map((item, index) => (index + 1) + '. ' + item).join('\n') +
+        '\n]\n\n' +
         text
       : text;
     const content: ContentBlock[] = [{ type: 'text', text: contextualText }];
