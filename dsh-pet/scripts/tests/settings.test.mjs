@@ -310,7 +310,9 @@ test('model picker remains anchored while the responsive settings panel is scrol
     return rect.top >= 0 && rect.bottom <= innerHeight;
   });
   if (!triggerVisible) {
-    t.skip('Standalone fixture does not expose a scrollable settings viewport; placement arithmetic is covered separately.');
+    t.skip(
+      'Standalone fixture does not expose a scrollable settings viewport; placement arithmetic is covered separately.',
+    );
     return;
   }
   await trigger.click();
