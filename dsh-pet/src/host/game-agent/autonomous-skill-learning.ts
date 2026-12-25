@@ -156,8 +156,8 @@ export class AutonomousSkillLearningWorker {
   }
 
   private schedule(delay: number): void {
-    this.clearTimer();
     if (!this.isEnabled() || this.pendingSessionId) return;
+    this.clearTimer();
     this.timer = setTimeout(() => void this.runOnce(), Math.max(0, delay));
     this.timer.unref?.();
   }
