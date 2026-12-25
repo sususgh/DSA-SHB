@@ -332,6 +332,10 @@
         skillLearningState.textContent = '无人值守学习已停止；本机已保存的学习记忆不会删除。';
       };
       skillControlConfirm.addEventListener('change', () => {
+        if (!skillControlConfirm.checked && skillLearningHeartbeat) {
+          void stopAutonomousSkillLearning(true);
+          return;
+        }
         startSkillLearning.disabled = !skillControlConfirm.checked || Boolean(skillLearningHeartbeat);
       });
       startSkillLearning.disabled = true;
@@ -347,7 +351,7 @@
           skillLearningState.textContent =
             '已启动：当前 DSH Agent 负责公开网页搜索与研究；每 15 分钟一项，每日最多 24 项。已保存 ' +
             state.learnedToday +
-            ' 项研究任务。';
+            ' 项已提交的研究任务。';
           stopSkillLearning.disabled = false;
           skillLearningHeartbeat = setInterval(async () => {
             try {
