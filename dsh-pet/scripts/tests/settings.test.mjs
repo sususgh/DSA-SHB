@@ -304,6 +304,7 @@ for (const lang of ['en', 'zh']) {
 test('model picker remains anchored while the responsive settings panel is scrolled', async (t) => {
   const { page, writes } = await open(t, { viewport: { width: 900, height: 700 } });
   const trigger = page.locator('.dsh-pet-mp__trigger').first();
+  await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   const panel = page.getByRole('menu');
   await panel.waitFor();
