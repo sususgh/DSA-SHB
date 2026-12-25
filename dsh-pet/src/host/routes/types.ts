@@ -160,6 +160,11 @@ export interface PetRouteDeps {
   readonly memoryPath: string;
   /** 单次对话保留的轮数。 */
   readonly memoryRounds: (conf: Record<string, unknown>) => number;
+  /** 将大肥鱼文本送入当前 DSH 原生 Agent 会话；不创建独立聊天历史。 */
+  readonly sendToActiveSession: (text: string) => Promise<
+    | { ok: true; sessionId: string; messageId: string }
+    | { ok: false; message: string }
+  >;
   /** 与本机宠物对话；image 缺省 = 纯文本，数据路径与加入图片前一致。 */
   readonly chatWithPet: (petId: string, text: string, image?: PetImageRef) => Promise<GeneratedReply>;
   /** 删除该宠物的对话记忆：ts 缺省 = 清空全部，否则只删命中的轮（成对）。 */
