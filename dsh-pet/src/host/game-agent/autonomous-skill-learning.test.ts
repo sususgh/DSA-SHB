@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NeuralMemoryStore } from './neural-memory-store.ts';
+import { AutonomousSkillLearningWorker } from './autonomous-skill-learning.ts';
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe('BigFish autonomous skill learning', () => {
+  test('requires explicit computer-control confirmation and an active DSH session', () => {
+    const memory = new NeuralMemoryStore('/tmp/not-used.json');
+    let session: string | undefined;
+    const worker = new AutonomousSkillLearningWorker({
+      memory,
+      sendToActiveSession: async () => ({ ok: false as const, message: 'not-used' }),
+      getActiveSessionId: () => session,
+    });
+    assert.throws(() => worker.setConsent(true, true), /active-dsh-session-required/);
+    session = 'dsh-session';
+    assert.throws(() => worker.setConsent(true, false), /computer-control-confirmation-required/);
+    worker.stop();
+  });
+
+  test('sends research through the active DSH session and stores cited results as candidates', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bigfish-skill-learning-'));
+    try {
+      const memory = new NeuralMemoryStore(join(dir, 'memory.json'));
+      let sent = '';
+      const worker = new AutonomousSkillLearningWorker({
+        memory,
+        sendToActiveSession: async (text) => {
+          sent = text;
+          return { ok: true as const, sessionId: 'dsh-session', messageId: 'research-1' };
+        },
+        getActiveSessionId: () => 'dsh-session',
+      });
+      const state = worker.setConsent(true, true);
+      assert.equal(state.enabled, true);
+      await wait(20);
+      assert.match(sent, /公开网页搜索\/浏览工具/);
+      assert.match(sent, /不要下载或执行程序/);
+      worker.observeAssistantMessage(
+        'dsh-session',
+        'Skill: data visualization. Use a clear question, select an appropriate chart, label axes, and validate data quality before presenting results. ' +
+          'Source one https://example.org/guide and source two https://docs.example.org/reference provide the research basis.',
+      );
+      const items = await memory.list({ includeCandidates: true });
+      assert.equal(items.length, 1);
+      assert.equal(items[0].status, 'candidate');
+      assert.equal(items[0].topicId.startsWith('autonomous-skill-'), true);
+      assert.equal((await memory.retrieve(items[0].topicId)).length, 0);
+      worker.stop();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('ignores assistant results without two public source URLs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bigfish-skill-learning-'));
+    try {
+      const memory = new NeuralMemoryStore(join(dir, 'memory.json'));
+      const worker = new AutonomousSkillLearningWorker({
+        memory,
+        sendToActiveSession: async () => ({ ok: true as const, sessionId: 's', messageId: 'm' }),
+        getActiveSessionId: () => 's',
+      });
+      worker.setConsent(true, true);
+      await wait(20);
+      worker.observeAssistantMessage('s', 'A useful but uncited research summary with enough words to pass the length check.');
+      assert.equal((await memory.list({ includeCandidates: true })).length, 0);
+      worker.stop();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
