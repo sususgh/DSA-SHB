@@ -41,3 +41,16 @@ Only text metadata, user notes, and high-level style observations may be propose
 - Explicit consent, request-size limits, timeouts, and provider-specific retention controls.
 
 Until those adapters are configured and tested, the UI labels the available functions as transcript-based clues and text-only original-song planning.
+
+
+## Bundled audio inventory (verified)
+
+The package currently contains exactly one file under `dsh-pet/assets/sound/`:
+
+- `click-duck.wav` (30,514 bytes): a short UI sound effect, not a spoken voice sample or singing reference.
+
+It must not be submitted to a voice-cloning or singing model as BigFish's vocal identity. The current bundled character image and animation assets are not voice data. Until a genuine, authorized BigFish voice recording is added (or the user selects an authorized reference file), the singing flow must report that a voice reference is unavailable rather than silently substituting TTS or a sound effect.
+
+## Singing-provider implementation status
+
+`src/host/music/singing.ts` defines the typed full-song provider contract and validates that a result includes lead vocals, melody, and accompaniment. It is an integration boundary, not a connected generation provider. No music-generation endpoint, credential, or provider-specific request/response contract is configured in this repository yet. The console must not advertise generated singing as available until a concrete provider adapter is configured and exercised end-to-end.
