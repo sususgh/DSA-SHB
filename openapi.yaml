@@ -3600,10 +3600,13 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled]
+              required: [enabled, computerControlConfirmed]
               properties:
                 enabled:
                   type: boolean
+                computerControlConfirmed:
+                  type: boolean
+                  description: 用户确认 DSH 电脑客户端的电脑控制能力已开启；enabled=true 时必须为 true。
       responses:
         "200":
           description: 当前授权租约和学习进度。
