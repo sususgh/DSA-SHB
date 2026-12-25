@@ -3,6 +3,7 @@
  * 装配顺序不能改：`getHandlePetRoute` 惰性取用（`httpRoute` 在本函数后段才创建），`startHelper` 必须最后调用。
  * @module dsh-pet/src/host/index
  */
+import { createUserMessage } from '@deepseek-ai/dsh-llm';
 import { createHostSetup } from './plugin/setup.ts';
 import { readAllConfig } from './config.ts';
 import { currentEnvironment, setCityProvider } from './environment.ts';
@@ -49,7 +50,7 @@ import type { PetRouteDeps } from './routes/types.ts';
 /** 插件行 id（与 cordis.patch.yml 一致） */
 export const name = 'pet';
 /** 需要注入的服务：webServer（路由）+ agentDefaultModel（当前服务商）+ credentials（凭证）+ llm（对话模型调用）+ commands（/balance 斜杠命令）+ connection（桌面 Helper「打开 AI 设置」用的已鉴权站点 URL） */
-export const inject = ['webServer', 'agentDefaultModel', 'credentials', 'llm', 'commands', 'connection'];
+export const inject = ['webServer', 'agentDefaultModel', 'credentials', 'llm', 'commands', 'connection', 'agents'];
 
 /** 检索查询的改写提示词：结合最近几轮还原指代，只要一条能拿去检索的查询，不要解释、不要多行。 */
 const REWRITE_QUERY_SYSTEM =
@@ -106,6 +107,40 @@ export function apply(ctx: any): void {
   });
   const chatMemory = createChatMemory({ ctx, configPaths, log, memeDirsFor, playback, state, userRoot });
   const { lastWhisperAt, publishWhisper, publishSleepTalk, chatWithPet, getActivePetId, setActivePetId } = chatMemory;
+
+  // 大肥鱼的文本输入直接进入最近一条由用户发起的 DSH 原生会话。
+  // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
+  let activeBigFishSessionId: string | undefined;
+  ctx.effect(() => {
+    const dispose = ctx.on('session/event', (session: unknown, event: unknown) => {
+      const item = event as { type?: string; data?: { source?: { kind?: string } } } | null;
+      if (item?.type !== 'user/message' || item.data?.source?.kind !== 'user') return;
+      const subject = session as { id?: unknown; header?: { id?: unknown } } | null;
+      const id = String(subject?.header?.id ?? subject?.id ?? '');
+      if (id && id !== 'unknown') activeBigFishSessionId = id;
+    });
+    return () => {
+      dispose();
+      activeBigFishSessionId = undefined;
+    };
+  }, 'dsh-pet: BigFish active native session');
+
+  const sendToActiveSession = async (text: string) => {
+    const sessionId = activeBigFishSessionId;
+    if (!sessionId) {
+      return { ok: false as const, message: '尚未检测到当前 DSH 会话。请先在 DSH 原生聊天中发送一条消息，再从大肥鱼发送。' };
+    }
+    const agent = ctx.agents.get(sessionId);
+    if (!agent) {
+      return { ok: false as const, message: '当前 DSH 会话已不在运行，请在 DSH 中重新打开会话后再试。' };
+    }
+    const message = createUserMessage({
+      content: [{ type: 'text', text }],
+      source: { kind: 'user' },
+    });
+    agent.followup(message);
+    return { ok: true as const, sessionId, messageId: message.id };
+  };
 
   const balancePoll = createBalancePoll({ ctx, configPaths, getActivePetId, log, state, standaloneAiBalance });
   const { effectivePetList, balancePeriodSec, whisperPeriodSec, refreshBalance, resolveActivePetId, petDisplayName } =
@@ -198,6 +233,7 @@ export function apply(ctx: any): void {
     ...desktopHelper,
     ...sessionNotify,
     ctx,
+    sendToActiveSession,
     todos,
     gameLearning,
     neuralMemory,
