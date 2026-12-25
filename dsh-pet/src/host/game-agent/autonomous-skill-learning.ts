@@ -108,21 +108,22 @@ export class AutonomousSkillLearningWorker {
     const now = this.now();
     const id = 'skill-research-' + now.toString(36) + '-' + (++this.sequence).toString(36);
     const topic = 'autonomous-skill-' + new Date(now).toISOString().slice(0, 10);
+    const chunks = clean.match(/[\\s\\S]{1,1000}/g) ?? [];
     const evidence = [
-      {
+      ...chunks.slice(0, 8).map((summary, index) => ({
         modality: 'text' as const,
-        sourceId: 'dsh-agent-research:' + (this.pendingMessageId ?? 'unknown'),
+        sourceId: 'dsh-agent-research:' + (this.pendingMessageId ?? 'unknown') + ':' + index,
         observedAt: now,
         modelId: 'dsh-active-agent',
-        confidence: 0.75,
-        summary: clean.slice(0, 1000),
-      },
+        confidence: 0.9,
+        summary,
+      })),
       ...urls.map((url) => ({
         modality: 'text' as const,
         sourceId: url.slice(0, 500),
         observedAt: now,
         modelId: 'public-web-source',
-        confidence: 0.75,
+        confidence: 0.9,
         summary: 'Public source cited by the DSH Agent research result: ' + url,
       })),
     ];
