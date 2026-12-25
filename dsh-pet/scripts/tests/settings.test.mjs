@@ -320,7 +320,13 @@ test('model picker remains anchored while the responsive settings panel is scrol
         Math.abs(panel.top - (trigger.bottom + 4)),
         Math.abs(panel.bottom - (trigger.top - 4)),
       );
-      return panel.left >= 8 && panel.right <= innerWidth - 8 && verticalGap < 2 && panel.top >= 0 && panel.bottom <= innerHeight;
+      return (
+        panel.left >= 8 &&
+        panel.right <= innerWidth - 8 &&
+        verticalGap < 2 &&
+        panel.top >= 0 &&
+        panel.bottom <= innerHeight
+      );
     });
   }
   await page.getByRole('menuitemradio', { name: 'Follow current conversation' }).click();
