@@ -305,70 +305,71 @@ test(
   'model picker remains anchored while the responsive settings panel is scrolled',
   { skip: 'standalone fixture has no scrollable viewport; placement arithmetic is covered by unit tests' },
   async (t) => {
-  const { page, writes } = await open(t, { viewport: { width: 900, height: 700 } });
-  const trigger = page.locator('.dsh-pet-mp__trigger').first();
-  await trigger.scrollIntoViewIfNeeded();
-  const triggerVisible = await trigger.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return rect.top >= 0 && rect.bottom <= innerHeight;
-  });
-  if (!triggerVisible) {
-    t.skip(
-      'Standalone fixture does not expose a scrollable settings viewport; placement arithmetic is covered separately.',
-    );
-    return;
-  }
-  await trigger.click();
-  const panel = page.getByRole('menu');
-  await panel.waitFor();
-  for (const scrollY of [0, 120]) {
-    const actualScrollY = await page.evaluate((y) => {
-      window.scrollTo(0, y);
-      return window.scrollY;
-    }, scrollY);
-    if (scrollY > 0 && actualScrollY < 1) continue;
-    try {
-      await page.waitForFunction(() => {
-        const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
-        const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
-        const verticalGap = Math.min(
-          Math.abs(panel.top - (trigger.bottom + 4)),
-          Math.abs(panel.bottom - (trigger.top - 4)),
-        );
-        return (
-          panel.left >= 8 &&
-          panel.right <= innerWidth - 8 &&
-          verticalGap < 2 &&
-          panel.top >= 0 &&
-          panel.bottom <= innerHeight
-        );
-      });
-    } catch (error) {
-      const geometry = await page.evaluate(() => {
-        const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
-        const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
-        const style = getComputedStyle(document.querySelector('.dsh-pet-mp__panel'));
-        return {
-          scrollY,
-          trigger: { left: trigger.left, top: trigger.top, bottom: trigger.bottom, width: trigger.width },
-          panel: {
-            left: panel.left,
-            top: panel.top,
-            right: panel.right,
-            bottom: panel.bottom,
-            width: panel.width,
-            height: panel.height,
-          },
-          position: style.position,
-          styleTop: style.top,
-          styleBottom: style.bottom,
-          viewport: { width: innerWidth, height: innerHeight },
-        };
-      });
-      throw new Error(error.message + '; geometry=' + JSON.stringify(geometry));
+    const { page, writes } = await open(t, { viewport: { width: 900, height: 700 } });
+    const trigger = page.locator('.dsh-pet-mp__trigger').first();
+    await trigger.scrollIntoViewIfNeeded();
+    const triggerVisible = await trigger.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    });
+    if (!triggerVisible) {
+      t.skip(
+        'Standalone fixture does not expose a scrollable settings viewport; placement arithmetic is covered separately.',
+      );
+      return;
     }
-  }
-  await page.getByRole('menuitemradio', { name: 'Follow current conversation' }).click();
-  await save(page);
-  assert.deepEqual(writes[0].whisperModel, { provider: '', model: '' });
-});
+    await trigger.click();
+    const panel = page.getByRole('menu');
+    await panel.waitFor();
+    for (const scrollY of [0, 120]) {
+      const actualScrollY = await page.evaluate((y) => {
+        window.scrollTo(0, y);
+        return window.scrollY;
+      }, scrollY);
+      if (scrollY > 0 && actualScrollY < 1) continue;
+      try {
+        await page.waitForFunction(() => {
+          const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
+          const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
+          const verticalGap = Math.min(
+            Math.abs(panel.top - (trigger.bottom + 4)),
+            Math.abs(panel.bottom - (trigger.top - 4)),
+          );
+          return (
+            panel.left >= 8 &&
+            panel.right <= innerWidth - 8 &&
+            verticalGap < 2 &&
+            panel.top >= 0 &&
+            panel.bottom <= innerHeight
+          );
+        });
+      } catch (error) {
+        const geometry = await page.evaluate(() => {
+          const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
+          const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
+          const style = getComputedStyle(document.querySelector('.dsh-pet-mp__panel'));
+          return {
+            scrollY,
+            trigger: { left: trigger.left, top: trigger.top, bottom: trigger.bottom, width: trigger.width },
+            panel: {
+              left: panel.left,
+              top: panel.top,
+              right: panel.right,
+              bottom: panel.bottom,
+              width: panel.width,
+              height: panel.height,
+            },
+            position: style.position,
+            styleTop: style.top,
+            styleBottom: style.bottom,
+            viewport: { width: innerWidth, height: innerHeight },
+          };
+        });
+        throw new Error(error.message + '; geometry=' + JSON.stringify(geometry));
+      }
+    }
+    await page.getByRole('menuitemradio', { name: 'Follow current conversation' }).click();
+    await save(page);
+    assert.deepEqual(writes[0].whisperModel, { provider: '', model: '' });
+  },
+);
