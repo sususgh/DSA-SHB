@@ -3580,6 +3580,71 @@ paths:
         "413":
           description: 请求体超过 16 KiB
 
+  /dsh-pet-7340/skill-learning-consent:
+    post:
+      tags: [NeuralMemory]
+      operationId: setBigFishAutonomousSkillLearningConsent
+      summary: 开启或停止无人值守技能研究租约
+      description: |
+        仅在 DSH 电脑客户端运行且存在活动原生会话时可开启。桌面 Helper 每 10 秒续租；
+        关闭 Helper 或停止续租后，30 秒内自动失效。研究任务复用当前 DSH Agent 及其已配置的
+        公开网页搜索/浏览工具，不创建第二套 API。每 15 分钟最多提交一项研究，每日最多 24 项。
+        研究摘要及来源 URL 保存为本地待审核神经记忆候选；不会自动执行下载的代码或网页指令。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        "200":
+          description: 当前授权租约和学习进度。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, state]
+                properties:
+                  ok:
+                    type: boolean
+                  state:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                      expiresAt:
+                        type: integer
+                      nextRunAt:
+                        type: integer
+                      learnedToday:
+                        type: integer
+                      pending:
+                        type: boolean
+                  reason:
+                    type: string
+                  message:
+                    type: string
+        "400":
+          description: 授权字段不合法。
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/skill-learning/status:
+    get:
+      tags: [NeuralMemory]
+      operationId: getBigFishAutonomousSkillLearningStatus
+      summary: 查询无人值守技能学习状态
+      responses:
+        "200":
+          description: 当前授权租约、下一次任务时间和当日任务数。
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/game-learning:
     get:
       tags: [GameLearning]
