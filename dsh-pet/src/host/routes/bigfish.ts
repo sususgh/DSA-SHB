@@ -9,6 +9,12 @@ import type { PetRouteDeps, RouteHandler } from './types.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
 
 export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {
+  if (input.rest === 'bigfish/events') {
+    if (input.method !== 'GET') return methodNotAllowed();
+    const after = Number(input.url.searchParams.get('after') ?? '0');
+    if (!Number.isSafeInteger(after) || after < 0) return failResult('bad-request', 'after 必须是非负整数');
+    return okResult({ ok: true, events: deps.getBigFishEvents(after) });
+  }
   if (input.rest !== 'bigfish/chat') return undefined;
   if (input.method !== 'POST') return methodNotAllowed();
 
