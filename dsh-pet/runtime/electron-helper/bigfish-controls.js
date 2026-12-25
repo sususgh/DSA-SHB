@@ -242,7 +242,7 @@
         lastVisionFrameAt = capturedAt;
         gameState.textContent = '画面已采集，正在通过 DSH 当前 API 请求视觉分析…';
         try {
-          const response = await fetch(BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id), {
+          const response = await fetch(BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop', {
             method: 'POST', headers: { 'content-type': 'application/json' }, signal: visionAbort.signal,
             body: JSON.stringify({
               text: '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' + source + '。',
@@ -443,7 +443,7 @@
         make(
           'p',
           'bf-muted',
-          '后台学习只处理已提交的结构化游戏事件，不采集屏幕/麦克风、不调用云模型，也不会自动验证候选记忆。键鼠行动仍未接入。',
+          '后台学习开启后，视觉分析摘要会经过频率限制写入待审核记忆；不会保存原始截图，也不会自动验证候选记忆。',
         ),
       );
 
@@ -581,10 +581,10 @@
       captureButton.addEventListener('click', async () => {
         try {
           const encoded = await this.captureEncoded();
-          this.closeBigFishPanel();
-          this.showChatFromMenu(undefined, encoded);
+          const dataUrl = encoded.previewUrl || ('data:' + encoded.mediaType + ';base64,' + encoded.base64);
+          await analyzeVisionFrame({ dataUrl, width: encoded.width, height: encoded.height, capturedAt: Date.now() }, '单次桌面截图');
         } catch (error) {
-          statusLine.textContent = '截屏失败：' + String((error && error.message) || error);
+          gameState.textContent = '截图或视觉分析失败：' + String((error && error.message) || error);
         }
       });
       refreshWindows.addEventListener('click', async () => {
