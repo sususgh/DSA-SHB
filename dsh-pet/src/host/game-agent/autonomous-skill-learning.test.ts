@@ -11,14 +11,14 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('BigFish autonomous skill learning', () => {
   test('requires explicit computer-control confirmation and an active DSH session', () => {
     const memory = new NeuralMemoryStore('/tmp/not-used.json');
-    let session: string | undefined;
+    const session: { value?: string } = {};
     const worker = new AutonomousSkillLearningWorker({
       memory,
       sendToActiveSession: async () => ({ ok: false as const, message: 'not-used' }),
-      getActiveSessionId: () => session,
+      getActiveSessionId: () => session.value,
     });
     assert.throws(() => worker.setConsent(true, true), /active-dsh-session-required/);
-    session = 'dsh-session';
+    session.value = 'dsh-session';
     assert.throws(() => worker.setConsent(true, false), /computer-control-confirmation-required/);
     worker.stop();
   });
