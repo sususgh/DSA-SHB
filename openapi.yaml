@@ -4070,6 +4070,54 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/bigfish/music/recognize:
+    post:
+      tags: [NeuralMemory]
+      operationId: recognizeBigFishMusicFingerprint
+      summary: 使用本地 Chromaprint 与 AcoustID 识别音乐文件
+      description: |
+        DSH 宿主在本机通过 fpcalc 生成 Chromaprint 指纹；仅将指纹、片段时长和
+        宿主配置的 AcoustID 客户端密钥发送至 AcoustID 查询曲库。原始音频不会上传，
+        临时文件在指纹生成后删除。要求 8–120 秒、最大 12 MiB 的用户选择音频片段。
+        只有置信度足够且候选差距明确时才返回 matched；歧义或低置信度不猜测。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [audioBase64]
+              properties:
+                audioBase64:
+                  type: string
+                  contentEncoding: base64
+                  maxLength: 16777216
+      responses:
+        "200":
+          description: 识别状态、匹配结果及本地候选记忆状态。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, recognition]
+                properties:
+                  ok:
+                    type: boolean
+                  recognition:
+                    type: object
+                    description: matched、ambiguous 或 not-found 三种识别结果之一。
+                  learned:
+                    type: boolean
+                  memoryId:
+                    type: string
+                  analysisSent:
+                    type: boolean
+        "400":
+          description: 请求体无效或音频过大。
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
   /dsh-pet-7340/bigfish/events:
     get:
       tags: [Action]
