@@ -17,7 +17,7 @@
     {
       name: 'systemAudio',
       label: '系统声音识别',
-      detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。',
+      detail: 'Windows 用户主动选择显示器音频源后，可进行连续音频采集与分段转写；也支持手动采集 5 秒样本。',
       active: true,
     },
     {
@@ -666,12 +666,12 @@
       panel.appendChild(micActions);
       panel.appendChild(make('p', 'bf-muted', '语音识别结果进入现有对话框，由你确认后再发送。'));
 
-      panel.appendChild(make('div', 'bf-section', '系统听觉 · 5 秒音频识别'));
+      panel.appendChild(make('div', 'bf-section', '系统听觉 · 连续音频识别'));
       panel.appendChild(
         make(
           'p',
           'bf-muted',
-          '仅支持 Windows。选择显示器音频源后，手动采集 5 秒并调用已配置的语音识别服务；不会持续监听。',
+          '仅支持 Windows。选择显示器音频源后，可手动识别 5 秒，也可启动连续音频流；连续模式保持同一采集会话，按 5 秒重叠分段送入已配置的语音识别服务。',
         ),
       );
       const audioActions = make('div', 'bf-actions');
