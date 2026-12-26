@@ -83,6 +83,21 @@ The package currently contains exactly one file under `dsh-pet/assets/sound/`:
 
 It must not be submitted to a voice-cloning or singing model as BigFish's vocal identity. The current bundled character image and animation assets are not voice data. Until a genuine, authorized BigFish voice recording is added (or the user selects an authorized reference file), the singing flow must report that a voice reference is unavailable rather than silently substituting TTS or a sound effect.
 
+## Music recognition reliability upgrade
+
+- Added a host-only Chromaprint/AcoustID adapter. Chromaprint fingerprints are generated locally through the `fpcalc` executable; only the fingerprint, duration, and AcoustID client key are sent to AcoustID for catalog lookup. Raw audio is written only to a short-lived OS temp directory for fpcalc and removed in a finally block.
+- Added `POST /bigfish/music/recognize` and a console action to select a local audio file (8–120 second usable sample, max 12 MiB) and request fingerprint matching. The UI distinguishes a confident match, ambiguous alternatives, and no match. It never guesses a title from weak evidence.
+- Configure `ACOUSTID_API_KEY` in the DSH host process (or the host-only `main.acoustidApiKey` setting). Install Chromaprint/FFmpeg and ensure `fpcalc` is on PATH; set `FPCALC_PATH` when it is installed elsewhere. No API key is placed in renderer code.
+- A confident match triggers a structured music-analysis task through the currently active DSH native Agent. The recognized metadata is saved locally as a **candidate** memory for review; it is not silently promoted to verified memory and does not fine-tune model weights.
+- Chromaprint is optimized for near-identical recording identification, not covers, remixes, humming, live renditions, or arbitrary music understanding. For those, use separate acoustic analysis and never treat an ASR transcript as a definitive song match.
+
+## Open-source analysis and singing pipeline candidates
+
+- **Essentia**: music descriptors, tempo/beat, key, melody, similarity and audio feature analysis.
+- **Demucs**: source separation for vocals and accompaniment; resource-heavy on CPU and best treated as an optional background job.
+- **SoulX-Singer** (Apache-2.0 code) or **DiffSinger**: singing synthesis candidates. A model checkpoint and a properly licensed/authorized BigFish voice reference are still required; an open-source repository alone does not provide a ready-to-play BigFish voice.
+- The current plugin has not bundled these model weights or installed their runtimes. Singing and MP3 export remain unavailable until the chosen synthesis adapter is installed and exercised end-to-end.
+
 ## Independent music module and live singing
 
 - The music module has its own explicit switch and defaults to OFF. Turning it off hides/disables music-only actions; it does not revoke the microphone or system-audio permission used by ordinary speech interaction.
