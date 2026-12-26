@@ -105,7 +105,7 @@ export async function recognizeMusicWithChromaprint(input: {
     let parsed: FingerprintOutput;
     try {
       const raw = JSON.parse(stdout) as { duration?: number; fingerprint?: string };
-      parsed = parseFingerprintOutput('DURATION=' + raw.duration + '\\nFINGERPRINT=' + (raw.fingerprint ?? ''));
+      parsed = parseFingerprintOutput('DURATION=' + raw.duration + '\nFINGERPRINT=' + (raw.fingerprint ?? ''));
     } catch (error) {
       throw new Error('Chromaprint 指纹生成失败：' + (error instanceof Error ? error.message : String(error)));
     }
