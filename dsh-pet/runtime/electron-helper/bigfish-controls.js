@@ -440,7 +440,7 @@
       let visionAbort = null;
       const analyzeVisionFrame = async (frame, source = 'live') => {
         if (!frame || typeof frame.dataUrl !== 'string' || visionInFlight) return;
-        const match = /^data:(image\\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
+        const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
         if (!match) { visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。'; return; }
         visionInFlight = true;
         visionAbort = new AbortController();
