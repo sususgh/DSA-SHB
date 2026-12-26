@@ -9,7 +9,55 @@ import { parseImageAttachment, type PetImageRef, type PetImageSink } from '../im
 import type { PetRouteDeps, RouteHandler } from './types.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
 
-export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {
+export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {\n  if (input.rest === 'bigfish/music/sing') {
+    if (input.method !== 'POST') return methodNotAllowed();
+    if (!deps.singing) return failResult('unsupported', '现场演唱引擎尚未配置；请启动 ACE-Step 1.5 并设置 ACESTEP_API_URL');
+    let raw: Record<string, unknown>;
+    try {
+      raw = (JSON.parse(input.body ?? 'null') as Record<string, unknown> | null) ?? {};
+    } catch {
+      return invalidJson();
+    }
+    const lyrics = typeof raw.lyrics === 'string' ? raw.lyrics : '';
+    const style = typeof raw.style === 'string' ? raw.style : '';
+    const request = {
+      lyrics,
+      style,
+      language: typeof raw.language === 'string' ? raw.language : 'zh',
+      mood: typeof raw.mood === 'string' ? raw.mood : undefined,
+      tempoBpm: typeof raw.tempoBpm === 'number' ? raw.tempoBpm : undefined,
+      durationSeconds: typeof raw.durationSeconds === 'number' ? raw.durationSeconds : undefined,
+      output: 'full-song-with-vocals-and-accompaniment' as const,
+    };
+    const { validateBigFishSingingRequest, validateBigFishSingingResult } = await import('../music/singing.ts');
+    const validation = validateBigFishSingingRequest(request);
+    if (!validation.ok) return failResult('bad-request', validation.reason);
+    try {
+      const result = await deps.singing.generate(validation.request, input.signal);
+      if (!validateBigFishSingingResult(result)) {
+        return failResult('generate-error', '演唱引擎没有返回完整的人声、旋律和伴奏');
+      }
+      if (result.audio.byteLength > 32 * 1024 * 1024) {
+        return failResult('generate-error', '生成歌曲超过 32 MiB；请缩短歌曲时长后重试');
+      }
+      return okResult({
+        ok: true,
+        provider: deps.singing.id,
+        mediaType: result.mediaType,
+        durationMs: result.durationMs,
+        audioBase64: Buffer.from(result.audio).toString('base64'),
+        hasLeadVocals: result.hasLeadVocals,
+        hasMelody: result.hasMelody,
+        hasAccompaniment: result.hasAccompaniment,
+      });
+    } catch (error) {
+      deps.ctx.logger?.warn?.(
+        '[dsh-pet] singing generation failed: ' + (error instanceof Error ? error.message : String(error)),
+      );
+      return failResult('generate-error', error instanceof Error ? error.message : '现场演唱生成失败');
+    }
+  }
+
   if (input.rest === 'bigfish/music/recognize') {
     if (input.method !== 'POST') return methodNotAllowed();
     if (!deps.recognizeMusic) return failResult('unsupported', '音乐指纹识别服务未启用');
