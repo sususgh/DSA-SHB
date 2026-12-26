@@ -727,7 +727,9 @@
             async (transcript) => {
               audioTranscript.value = (audioTranscript.value + '\n' + transcript).trim().slice(-12000);
               await sendToNativeDsh(
-                '【大肥鱼实时听觉识别】以下是连续音频流中的一个带重叠边界片段。请结合前后文判断语音、对话、音乐或环境声音；音乐只分析可辨识的风格、节奏、乐器与线索，并说明不确定性；语音请提炼重点。\n\n识别文字：\n' +
+                '【大肥鱼实时听觉识别】以下是连续音频流中的一个带重叠边界片段。' +
+                  '请结合前后文判断语音、对话、音乐或环境声音；音乐只分析可辨识的风格、节奏、乐器与线索，并说明不确定性；语音请提炼重点。' +
+                  '\\n\\n识别文字：\\n' +
                   transcript,
               );
               audioState.textContent =
@@ -1299,7 +1301,13 @@
               return payload.text;
             } catch (error) {
               lastError = error;
-              if (capture.abort.signal.aborted || error?.name === 'AbortError' || error?.retryable === false) throw error;
+              if (
+                capture.abort.signal.aborted ||
+                error?.name === 'AbortError' ||
+                error?.retryable === false
+              ) {
+                throw error;
+              }
               if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
             }
           }
