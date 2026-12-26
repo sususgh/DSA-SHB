@@ -329,7 +329,8 @@ export function apply(ctx: any): void {
     ctx,
     recognizeMusic: async (audio, signal) => {
       const configured = readAllConfig(configPaths).main?.acoustidApiKey;
-      const apiKey = typeof configured === 'string' && configured.trim() ? configured.trim() : process.env.ACOUSTID_API_KEY || '';
+      const apiKey =
+        typeof configured === 'string' && configured.trim() ? configured.trim() : process.env.ACOUSTID_API_KEY || '';
       return recognizeMusic({ audio, apiKey, signal });
     },
     sendToActiveSession,

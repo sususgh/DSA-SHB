@@ -40,7 +40,10 @@ export function parseAcoustIdMatches(payload: AcoustIdPayload): MusicMatch[] {
     const score = Number(result.score ?? 0);
     for (const recording of result.recordings ?? []) {
       const title = recording.title?.trim();
-      const artist = recording.artists?.map((item) => item.name?.trim()).filter(Boolean).join(', ');
+      const artist = recording.artists
+        ?.map((item) => item.name?.trim())
+        .filter(Boolean)
+        .join(', ');
       if (title && artist && Number.isFinite(score)) matches.push({ title, artist, recordingId: recording.id, score });
     }
   }
@@ -62,7 +65,10 @@ export async function recognizeMusic(input: {
     const file = join(dir, 'sample-audio');
     await writeFile(file, input.audio);
     const { stdout } = await execFileAsync(input.fpcalcPath || process.env.FPCALC_PATH || 'fpcalc', ['-json', file], {
-      timeout: 20_000, maxBuffer: 2 * 1024 * 1024, signal: input.signal, windowsHide: true,
+      timeout: 20_000,
+      maxBuffer: 2 * 1024 * 1024,
+      signal: input.signal,
+      windowsHide: true,
     });
     const raw = JSON.parse(stdout) as { duration?: number; fingerprint?: string };
     const duration = Number(raw.duration);
@@ -72,14 +78,20 @@ export async function recognizeMusic(input: {
     }
     if (!fingerprint || !/^\\d+(,\\d+)*$/.test(fingerprint)) throw new Error('Chromaprint 未生成有效指纹');
     const query = new URLSearchParams({
-      client: input.apiKey, duration: String(Math.round(duration)), fingerprint, meta: 'recordings', format: 'json',
+      client: input.apiKey,
+      duration: String(Math.round(duration)),
+      fingerprint,
+      meta: 'recordings',
+      format: 'json',
     });
     const response = await fetch('https://api.acoustid.org/v2/lookup?' + query, {
-      signal: input.signal, headers: { accept: 'application/json' },
+      signal: input.signal,
+      headers: { accept: 'application/json' },
     });
     if (!response.ok) throw new Error('AcoustID HTTP ' + response.status);
     const matches = parseAcoustIdMatches((await response.json()) as AcoustIdPayload);
-    if (!matches.length || matches[0].score < 0.72) return { status: 'not-found', reason: '曲库没有足够可信的匹配，不会猜测歌名' };
+    if (!matches.length || matches[0].score < 0.72)
+      return { status: 'not-found', reason: '曲库没有足够可信的匹配，不会猜测歌名' };
     if (matches[1] && matches[0].score - matches[1].score < 0.08) {
       return { status: 'ambiguous', alternatives: matches.slice(0, 5) };
     }

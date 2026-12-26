@@ -18,16 +18,23 @@ describe('BigFish music fingerprint metadata parsing', () => {
   });
 
   test('does not invent artists for incomplete metadata', () => {
-    assert.deepEqual(parseAcoustIdMatches({
-      status: 'ok',
-      results: [{ score: 0.99, recordings: [{ title: 'Unknown artist' }] }],
-    }), []);
+    assert.deepEqual(
+      parseAcoustIdMatches({
+        status: 'ok',
+        results: [{ score: 0.99, recordings: [{ title: 'Unknown artist' }] }],
+      }),
+      [],
+    );
   });
 
   test('surfaces provider errors', () => {
-    assert.throws(() => parseAcoustIdMatches({
-      status: 'error',
-      error: { message: 'invalid client key' },
-    }), /invalid client key/);
+    assert.throws(
+      () =>
+        parseAcoustIdMatches({
+          status: 'error',
+          error: { message: 'invalid client key' },
+        }),
+      /invalid client key/,
+    );
   });
 });

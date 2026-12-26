@@ -801,11 +801,20 @@
           if (result.status === 'matched') {
             const match = result.match;
             musicTranscript.value = match.title + ' — ' + match.artist;
-            musicState.textContent = '识别成功：' + match.title + ' — ' + match.artist +
-              '（置信分数 ' + match.score.toFixed(3) + '）。分析任务已提交；记忆已保存为待审核候选。';
+            musicState.textContent =
+              '识别成功：' +
+              match.title +
+              ' — ' +
+              match.artist +
+              '（置信分数 ' +
+              match.score.toFixed(3) +
+              '）。分析任务已提交；记忆已保存为待审核候选。';
           } else if (result.status === 'ambiguous') {
-            musicState.textContent = '存在多个相近匹配，请核对：' +
-              result.alternatives.map((item) => item.title + ' — ' + item.artist + ' (' + item.score.toFixed(2) + ')').join('；');
+            musicState.textContent =
+              '存在多个相近匹配，请核对：' +
+              result.alternatives
+                .map((item) => item.title + ' — ' + item.artist + ' (' + item.score.toFixed(2) + ')')
+                .join('；');
           } else {
             musicState.textContent = '未能可靠识别：' + result.reason + '。不会猜测歌曲名称。';
           }
@@ -827,7 +836,9 @@
         identifyMusicClues.disabled = !enabled || !audioSourceSelect.value;
         recognizeMusicFile.disabled = !enabled || !musicFileInput.files?.length;
         composeSong.disabled = !enabled;
-        musicState.textContent = enabled ? '音乐神经已开启；可选择音频文件进行指纹识别。' : '音乐神经已关闭；不会主动处理音乐。';
+        musicState.textContent = enabled
+          ? '音乐神经已开启；可选择音频文件进行指纹识别。'
+          : '音乐神经已关闭；不会主动处理音乐。';
       });
       panel.appendChild(musicActions);
       const musicState = make(
@@ -980,7 +991,8 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        identifyMusicClues.disabled = !musicEnabled.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled =
+          !musicEnabled.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.screenObservation !== true) {
           stopLiveVision();
           void window.petBridge.stopGameObserver().catch(() => {});
