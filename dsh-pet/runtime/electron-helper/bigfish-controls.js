@@ -762,6 +762,12 @@
           '音乐模块独立运行。它只在你打开此开关后启用；系统听觉权限仍单独控制音频采集。',
         ),
       );
+      const musicFileInput = make('input');
+      musicFileInput.type = 'file';
+      musicFileInput.accept = 'audio/*,.wav,.mp3,.flac,.ogg,.m4a';
+      const recognizeMusicFile = button('用音乐指纹识别歌曲', 'bf-primary');
+      recognizeMusicFile.disabled = true;
+      musicModule.append(musicFileInput, recognizeMusicFile);
       const musicTranscript = make('textarea');
       musicTranscript.placeholder = '采集后显示识别到的人声或歌词片段；嘈杂伴奏可能影响识别。';
       musicTranscript.readOnly = true;
@@ -792,6 +798,7 @@
         musicModule.hidden = !musicToggle.checked;
         identifyMusicClues.disabled = !musicToggle.checked || !audioSourceSelect.value;
         composeSong.disabled = !musicToggle.checked;
+        recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
         musicState.textContent = musicToggle.checked
           ? '音乐神经已独立开启；现场演唱服务尚未配置。'
           : '音乐模块已关闭；普通语音聊天和系统听觉权限不受影响。';
@@ -1095,6 +1102,51 @@
         }
       });
 
+      musicFileInput.addEventListener('change', () => {
+        recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
+      });
+      recognizeMusicFile.addEventListener('click', async () => {
+        const file = musicFileInput.files?.[0];
+        if (!file) return;
+        if (file.size > 12 * 1024 * 1024) {
+          musicState.textContent = '音频文件超过 12 MiB，请先裁剪为 8–120 秒的片段。';
+          return;
+        }
+        recognizeMusicFile.disabled = true;
+        musicState.textContent = '正在使用本地 Chromaprint 生成音频指纹，再查询 AcoustID 曲库…';
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(reader.error || new Error('音频读取失败'));
+            reader.readAsDataURL(file);
+          });
+          const response = await fetch(BASE + '/bigfish/music/recognize', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ audioBase64: String(dataUrl).split(',')[1] || '' }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || '音乐识别请求失败');
+          const recognition = payload.recognition;
+          if (recognition.status === 'matched') {
+            const match = recognition.match;
+            musicTranscript.value = match.title + ' — ' + match.artist;
+            musicState.textContent = '识别成功：' + match.title + ' — ' + match.artist +
+              '（匹配分数 ' + match.score.toFixed(3) + '）。已将音乐分析任务送入 DSH，并保存为待审核长期记忆。';
+          } else if (recognition.status === 'ambiguous') {
+            musicState.textContent = '检测到多个相近版本，暂不自动记忆，请检查候选结果：' +
+              recognition.alternatives.map((item) => item.title + ' — ' + item.artist + ' (' + item.score.toFixed(2) + ')').join('；');
+          } else {
+            musicState.textContent = '暂未可靠识别：' + recognition.reason + '。不会猜测歌名；可换取更清晰、较完整的片段再试。';
+          }
+          await refreshMemory();
+        } catch (error) {
+          musicState.textContent = '音乐指纹识别失败：' + String((error && error.message) || error);
+        } finally {
+          recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
+        }
+      });
       identifyMusicClues.addEventListener('click', async () => {
         if (!audioSourceSelect.value) {
           musicState.textContent = '请先在“系统听觉”区域刷新并选择一个音频源。';
