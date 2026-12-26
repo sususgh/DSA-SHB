@@ -5,6 +5,8 @@ on:
     branches:
       - "main"
       - "feature/bigfish-music-audio"
+      - "feat/bigfish-music-intelligence"
+      - "feat/chatgpt-computer-control"
     paths:
       - "dsh-pet/**"
       - "openapi.yaml"
