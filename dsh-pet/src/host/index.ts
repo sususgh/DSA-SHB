@@ -374,7 +374,9 @@ export function apply(ctx: any): void {
         return typeof provider === 'string' && provider ? provider : undefined;
       },
     }),
-    // ACE-Step is opt-in; invalid endpoint configuration must not stop the rest of SHB.\n    singing: createSingingProvider(),\n    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
+    // ACE-Step is opt-in; invalid endpoint configuration must not stop the rest of SHB.
+    singing: createSingingProvider(),
+    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
     // The API key is resolved only in the host process and never sent to the renderer.
     recognizeMusic: async (audio, signal) => {
       const configured = readAllConfig(configPaths).main?.acoustidApiKey;
