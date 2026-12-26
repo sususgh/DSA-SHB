@@ -21,7 +21,7 @@ interface AceTask {
   readonly error?: string;
 }
 
-const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
+interface AceStepOptions {\n  readonly baseUrl: string;\n  readonly apiKey?: string;\n  readonly timeoutMs?: number;\n  readonly pollIntervalMs?: number;\n}\n\nconst optionsByProvider = new WeakMap<object, AceStepOptions>();\n\nconst DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_AUDIO_BYTES = 48 * 1024 * 1024;
 
 function waitForNextPoll(signal: AbortSignal | undefined, milliseconds: number): Promise<void> {
@@ -82,21 +82,12 @@ function mediaTypeFor(url: string): BigFishSingingResult['mediaType'] {
 }
 
 export class AceStepSingingProvider implements BigFishSingingProvider {
-  readonly id = 'ace-step-1.5';
-  private readonly options: {
-    readonly baseUrl: string;
-    readonly apiKey?: string;
-    readonly timeoutMs?: number;
-    readonly pollIntervalMs?: number;
-  };
+  get id(): string {
+    return 'ace-step-1.5';
+  }
 
-  constructor(options: {
-    readonly baseUrl: string;
-    readonly apiKey?: string;
-    readonly timeoutMs?: number;
-    readonly pollIntervalMs?: number;
-  }) {
-    this.options = options;
+  constructor(options: AceStepOptions) {
+    optionsByProvider.set(this, options);
     const parsed = new URL(options.baseUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error('ACE-Step 地址必须使用 HTTP 或 HTTPS');
@@ -108,9 +99,9 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     if (!request.style.trim()) throw new Error('歌曲风格不能为空');
     if (signal?.aborted) throw new DOMException('请求已取消', 'AbortError');
 
-    const base = this.options.baseUrl.replace(/\/+$/, '') + '/';
+    const base = options.baseUrl.replace(/\/+$/, '') + '/';
     const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
-    if (this.options.apiKey) headers.authorization = 'Bearer ' + this.options.apiKey;
+    if (options.apiKey) headers.authorization = 'Bearer ' + options.apiKey;
 
     const createResponse = await fetch(new URL('release_task', base), {
       method: 'POST',
@@ -135,7 +126,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     const created = unwrap<{ task_id?: string }>(await createResponse.json());
     if (!created.task_id) throw new Error('ACE-Step 没有返回 task_id');
 
-    const deadline = Date.now() + (this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const deadline = Date.now() + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let completed: AceTask | undefined;
     while (Date.now() < deadline) {
       if (signal?.aborted) throw new DOMException('请求已取消', 'AbortError');
@@ -155,7 +146,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
         break;
       }
       if (status === 2) throw new Error(typeof row.error === 'string' ? row.error : 'ACE-Step 歌曲生成失败');
-      await waitForNextPoll(signal, this.options.pollIntervalMs ?? 2000);
+      await waitForNextPoll(signal, options.pollIntervalMs ?? 2000);
     }
     if (!completed) throw new Error('歌曲生成超时；请检查本地模型服务和设备资源');
 
@@ -165,7 +156,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
       throw new Error('ACE-Step 返回了非本机音频地址，已阻止跨域下载');
     }
     const audioResponse = await fetch(audioUrl, {
-      headers: this.options.apiKey ? { authorization: 'Bearer ' + this.options.apiKey } : undefined,
+      headers: options.apiKey ? { authorization: 'Bearer ' + options.apiKey } : undefined,
       signal,
     });
     if (!audioResponse.ok) throw new Error('下载生成歌曲失败：HTTP ' + audioResponse.status);
