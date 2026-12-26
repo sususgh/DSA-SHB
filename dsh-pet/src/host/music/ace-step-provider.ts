@@ -8,16 +8,14 @@
  * Configure ACESTEP_API_URL (for example http://127.0.0.1:8001) and optionally
  * ACESTEP_API_KEY. Music generation is opt-in at the route/UI boundary.
  */
-import type {
-  BigFishSingingProvider,
-  BigFishSingingRequest,
-  BigFishSingingResult,
-} from './singing.ts';
+import type { BigFishSingingProvider, BigFishSingingRequest, BigFishSingingResult } from './singing.ts';
 
 interface AceTask {
   readonly task_id?: string;
   readonly status?: number;
-  readonly result?: string | Array<{ readonly file?: string; readonly status?: number; readonly metas?: { readonly duration?: number } }>;
+  readonly result?:
+    | string
+    | Array<{ readonly file?: string; readonly status?: number; readonly metas?: { readonly duration?: number } }>;
   readonly error?: string;
 }
 

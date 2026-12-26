@@ -212,5 +212,4 @@ describe('handleBigFishRoutes', () => {
     assert.equal(result.obj.audioBase64, Buffer.from([1, 2, 3]).toString('base64'));
     assert.equal(receivedLyrics, '原创歌词');
   });
-
 });

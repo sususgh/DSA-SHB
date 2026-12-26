@@ -316,7 +316,9 @@ export function apply(ctx: any): void {
         apiKey: process.env.ACESTEP_API_KEY?.trim() || undefined,
       });
     } catch (error) {
-      log.warn('[dsh-pet] ACE-Step singing provider disabled: ' + (error instanceof Error ? error.message : String(error)));
+      log.warn(
+        '[dsh-pet] ACE-Step singing provider disabled: ' + (error instanceof Error ? error.message : String(error)),
+      );
       return undefined;
     }
   };

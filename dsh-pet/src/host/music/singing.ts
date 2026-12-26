@@ -74,8 +74,7 @@ export function validateBigFishLiveSingingChunk(chunk: BigFishLiveSingingChunk):
 }
 
 export type BigFishSingingValidation =
-  | { readonly ok: true; readonly request: BigFishSingingRequest }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly request: BigFishSingingRequest } | { readonly ok: false; readonly reason: string };
 
 const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
 const MAX_LYRICS_LENGTH = 12_000;

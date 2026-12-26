@@ -18,7 +18,8 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
   }
   if (input.rest === 'bigfish/music/sing') {
     if (input.method !== 'POST') return methodNotAllowed();
-    if (!deps.singing) return failResult('unsupported', '现场演唱引擎尚未配置；请启动 ACE-Step 1.5 并设置 ACESTEP_API_URL');
+    if (!deps.singing)
+      return failResult('unsupported', '现场演唱引擎尚未配置；请启动 ACE-Step 1.5 并设置 ACESTEP_API_URL');
     let raw: Record<string, unknown>;
     try {
       raw = (JSON.parse(input.body ?? 'null') as Record<string, unknown> | null) ?? {};
