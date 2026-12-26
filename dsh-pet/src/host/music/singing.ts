@@ -44,6 +44,46 @@ export interface BigFishSingingProvider {
   generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult>;
 }
 
+/**
+ * One independently decodable audio segment for live performance.
+ * Providers must emit complete short WAV segments so the desktop player can
+ * schedule them without waiting for a full-song render.
+ */
+export interface BigFishLiveSingingChunk {
+  readonly sequence: number;
+  readonly audio: Uint8Array;
+  readonly mediaType: 'audio/wav';
+  readonly durationMs: number;
+  readonly hasLeadVocals: true;
+  readonly hasAccompaniment: true;
+}
+
+/** Streaming provider contract for live singing; ordinary TTS is not compatible. */
+export interface BigFishLiveSingingProvider {
+  readonly id: string;
+  stream(
+    request: BigFishSingingRequest,
+    signal?: AbortSignal,
+  ): AsyncIterable<BigFishLiveSingingChunk>;
+}
+
+/** Reject chunks that cannot be independently decoded or are not real vocal music. */
+export function validateBigFishLiveSingingChunk(chunk: BigFishLiveSingingChunk): boolean {
+  const bytes = chunk.audio;
+  return (
+    Number.isSafeInteger(chunk.sequence) &&
+    chunk.sequence >= 0 &&
+    chunk.mediaType === 'audio/wav' &&
+    bytes.byteLength > 44 &&
+    chunk.durationMs > 0 &&
+    chunk.durationMs <= 30_000 &&
+    chunk.hasLeadVocals === true &&
+    chunk.hasAccompaniment === true &&
+    String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF' &&
+    String.fromCharCode(...bytes.subarray(8, 12)) === 'WAVE'
+  );
+}
+
 export type BigFishSingingValidation =
   { readonly ok: true; readonly request: BigFishSingingRequest } | { readonly ok: false; readonly reason: string };
 
