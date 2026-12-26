@@ -103,6 +103,21 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     }
   }
 
+  async healthCheck(): Promise<boolean> {
+    const options = optionsByProvider.get(this);
+    if (!options) return false;
+    try {
+      const base = options.baseUrl.replace(/\\/+$/, '') + '/';
+      const response = await fetch(new URL('health', base), {
+        signal: AbortSignal.timeout(3000),
+        headers: options.apiKey ? { authorization: 'Bearer ' + options.apiKey } : undefined,
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   async generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult> {
     const options = optionsByProvider.get(this);
     if (!options) throw new Error('ACE-Step provider 配置不可用');
