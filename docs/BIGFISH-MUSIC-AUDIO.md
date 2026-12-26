@@ -83,6 +83,14 @@ The package currently contains exactly one file under `dsh-pet/assets/sound/`:
 
 It must not be submitted to a voice-cloning or singing model as BigFish's vocal identity. The current bundled character image and animation assets are not voice data. Until a genuine, authorized BigFish voice recording is added (or the user selects an authorized reference file), the singing flow must report that a voice reference is unavailable rather than silently substituting TTS or a sound effect.
 
+## Independent music module and live singing
+
+- The music module has its own explicit switch and defaults to OFF. Turning it off hides/disables music-only actions; it does not revoke the microphone or system-audio permission used by ordinary speech interaction.
+- System-audio permission and the music-module switch are separate controls. Music analysis cannot silently start desktop capture merely because the music module is enabled.
+- The console now exposes a clearly disabled live-singing entry until a real streaming singing provider and an authorized BigFish voice reference are configured. It does not route singing through ordinary TTS.
+- The host-side contract now defines independently decodable short WAV chunks carrying lead vocals and accompaniment. A live provider must emit ordered chunks; each chunk is bounded to 30 seconds and validated before a future player schedules it. This is an integration contract, not a connected provider or proof of playback.
+- A complete live performance still requires a provider adapter, host-side credential resolution, an authorized BigFish voice reference, a cancellation-aware streaming route, and a desktop audio scheduler. None of those external-provider pieces is configured yet.
+
 ## Singing-provider implementation status
 
-`src/host/music/singing.ts` defines the typed full-song provider contract and validates that a result includes lead vocals, melody, and accompaniment. It is an integration boundary, not a connected generation provider. No music-generation endpoint, credential, or provider-specific request/response contract is configured in this repository yet. The console must not advertise generated singing as available until a concrete provider adapter is configured and exercised end-to-end.
+`src/host/music/singing.ts` defines the typed full-song provider contract and validates that a result includes lead vocals, melody, and accompaniment. It is an integration boundary, not a connected generation provider. No music-generation endpoint, credential, or provider-specific request/response contract is configured in this repository yet. The live chunk contract is now defined, but no provider adapter is registered and no sung audio can currently be played. The console must not advertise generated singing as available until a concrete provider adapter is configured and exercised end-to-end.
