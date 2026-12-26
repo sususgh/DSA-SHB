@@ -51,7 +51,7 @@ interface AcoustIdResponse {
   readonly results?: AcoustIdResult[];
 }
 
-function parseFingerprintOutput(stdout: string): FingerprintOutput {
+export function parseFingerprintOutput(stdout: string): FingerprintOutput {
   const values = new Map<string, string>();
   for (const line of stdout.split(/\r?\n/)) {
     const index = line.indexOf('=');
