@@ -15,7 +15,7 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
     if (input.method !== 'GET') return methodNotAllowed();
     return okResult({ ok: true, configured: Boolean(deps.singing), provider: deps.singing?.id ?? null });
   }
-\n  if (input.rest === 'bigfish/music/sing') {
+if (input.rest === 'bigfish/music/sing') {
     if (input.method !== 'POST') return methodNotAllowed();
     if (!deps.singing) return failResult('unsupported', '现场演唱引擎尚未配置；请启动 ACE-Step 1.5 并设置 ACESTEP_API_URL');
     let raw: Record<string, unknown>;
@@ -35,7 +35,7 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
       durationSeconds: typeof raw.durationSeconds === 'number' ? raw.durationSeconds : undefined,
       output: 'full-song-with-vocals-and-accompaniment' as const,
     };
-    const { validateBigFishSingingRequest, validateBigFishSingingResult } = await import('../music/singing.ts');
+
     const validation = validateBigFishSingingRequest(request);
     if (!validation.ok) return failResult('bad-request', validation.reason);
     try {
