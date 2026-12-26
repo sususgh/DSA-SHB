@@ -1260,13 +1260,32 @@
       });
       composeSong.addEventListener('click', async () => {
         const prompt =
-          '请为我和大肥鱼创作一首完全原创的歌曲。请输出：歌曲名、主题、完整原创歌词、主歌/副歌结构、速度(BPM)、调性建议、和弦进行、旋律音高/节奏草案，以及适合温暖可爱桌面宠物形象的演唱情绪。不要引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。';
+          '请为我和大肥鱼创作一首完全原创的歌曲。请输出歌曲名、主题、完整原创歌词（含主歌/副歌标签）、建议速度(BPM)、曲风和配器说明。歌词必须原创，不得引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。请把完整歌词放在回答最前面，方便自动填入歌词框。';
+        const cursorBeforeRequest = nativeChatCursor;
+        composeSong.disabled = true;
+        musicState.textContent = '正在请当前 DSH 模型创作原创歌词；收到回复后会自动填入歌词框…';
         try {
           await sendToNativeDsh(prompt);
-          musicState.textContent =
-            '原创歌曲创作任务已送入 DSH 原生会话。当前模型可生成歌词、结构、和弦与旋律草案；生成真实演唱音频仍需音乐生成服务。';
+          const deadline = Date.now() + 120_000;
+          let cursor = cursorBeforeRequest;
+          while (Date.now() < deadline) {
+            const response = await fetch(BASE + '/bigfish/events?after=' + cursor, { cache: 'no-store' });
+            const payload = await response.json();
+            if (!response.ok || payload.ok !== true) throw new Error(payload.message || '歌词回复读取失败');
+            const reply = (payload.events || []).find((event) => event.role === 'assistant');
+            if (reply?.text?.trim()) {
+              musicLyrics.value = reply.text.trim();
+              musicState.textContent = '原创歌词草案已自动填入。你可以编辑歌词和曲风，再点击“生成歌曲并播放”。';
+              return;
+            }
+            for (const event of payload.events || []) cursor = Math.max(cursor, Number(event.id) || 0);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+          musicState.textContent = '已发送作词请求，但暂未收到 DSH 回复。请检查当前会话是否正常运行，再试一次。';
         } catch (error) {
-          musicState.textContent = '歌曲创作任务发送失败：' + String((error && error.message) || error);
+          musicState.textContent = '歌曲创作任务失败：' + String((error && error.message) || error);
+        } finally {
+          composeSong.disabled = !musicToggle.checked;
         }
       });
       const refreshMemory = async () => {
