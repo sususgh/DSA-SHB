@@ -40,6 +40,7 @@ import { ensureEdgeProvider } from './voice/builtin-edge.ts';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
+import { recognizeMusicWithChromaprint } from './music/recognition.ts';
 import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
 import { join } from 'node:path';
@@ -358,6 +359,13 @@ export function apply(ctx: any): void {
         return typeof provider === 'string' && provider ? provider : undefined;
       },
     }),
+    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
+    // The API key is resolved only in the host process and never sent to the renderer.
+    recognizeMusic: async (audio, signal) => {
+      const configured = readAllConfig(configPaths).main?.acoustidApiKey;
+      const apiKey = typeof configured === 'string' && configured.trim() ? configured.trim() : process.env.ACOUSTID_API_KEY || '';
+      return recognizeMusicWithChromaprint({ audio, apiKey, signal });
+    },
     // 余额服务商目录：设置页据此渲染下拉，配置项 balanceProvider 的取值就来自它
     balance: { list: listBalanceProviders },
     // 长期记忆实现目录：设置页据此渲染下拉，配置项 memoryProvider 的取值就来自它
