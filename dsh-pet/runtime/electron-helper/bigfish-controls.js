@@ -726,7 +726,7 @@
             audioSourceSelect.value,
             async (transcript) => {
               audioTranscript.value = (audioTranscript.value + '\n' + transcript).trim().slice(-12000);
-              await sendToNativeDsh(
+              if (!musicToggle.checked) await sendToNativeDsh(
                 '【大肥鱼实时听觉识别】以下是连续音频流中的一个带重叠边界片段。' +
                   '请结合前后文判断语音、对话、音乐或环境声音；音乐只分析可辨识的风格、节奏、乐器与线索，并说明不确定性；语音请提炼重点。' +
                   '\n\n识别文字：\n' +
@@ -737,8 +737,9 @@
             (message) => {
               audioState.textContent = message;
             },
+            musicToggle.checked,
           );
-          audioState.textContent = '持续音频流已建立：连续采集、5 秒重叠分段、队列处理与失败重试已启动。';
+          audioState.textContent = musicToggle.checked ? '持续听歌识别已启动：每个 5 秒片段尝试歌曲指纹匹配。' : '持续语音识别已启动：连续采集、5 秒分段、队列处理与失败重试已启动。';
         } catch (error) {
           stopLiveAudio();
           audioState.textContent = '启动持续听觉失败：' + String((error && error.message) || error);
@@ -1069,9 +1070,9 @@
           return;
         }
         captureAudio.disabled = true;
-        audioState.textContent = '正在采集 5 秒系统声音并调用 DSH 语音识别…';
+        audioState.textContent = musicToggle.checked ? '正在采集 5 秒系统声音并调用歌曲指纹识别…' : '正在采集 5 秒系统声音并调用 DSH 语音识别…';
         try {
-          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value, musicToggle.checked);
           audioTranscript.value = transcript;
           if (transcript.trim()) {
             await sendToNativeDsh(
@@ -1337,7 +1338,7 @@
         });
     },
 
-    async startBigFishContinuousSystemAudio(sourceId, onTranscript, onStatus = () => {}) {
+    async startBigFishContinuousSystemAudio(sourceId, onTranscript, onStatus = () => {}, recognizeAsMusic = false) {
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         throw new Error('当前 Electron 环境不支持桌面音频采集');
       }
@@ -1385,6 +1386,27 @@
           for (let attempt = 0; attempt < 3; attempt += 1) {
             if (capture.abort.signal.aborted) throw new Error('系统声音采集已停止');
             try {
+              if (recognizeAsMusic) {
+                const response = await fetch(BASE + '/bigfish/music/recognize', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ audioBase64: toBase64(wav) }),
+                  signal: capture.abort.signal,
+                });
+                const payload = await response.json();
+                if (!response.ok || payload.ok === false) {
+                  const error = new Error(payload.message || payload.reason || '歌曲指纹识别服务失败');
+                  error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+                  throw error;
+                }
+                const recognition = payload.recognition;
+                if (recognition?.status === 'matched') {
+                  return '歌曲识别：' + recognition.match.title + ' — ' + recognition.match.artist;
+                }
+                if (recognition?.status === 'ambiguous') throw new Error('歌曲匹配存在多个候选版本，请继续采集更长片段。');
+                onStatus('持续听歌中 · ' + (recognition?.reason || '当前片段未匹配到曲目，继续监听。'));
+                return '';
+              }
               const response = await fetch(BASE + '/voice/hear', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
@@ -1481,7 +1503,7 @@
       }
     },
 
-    async captureBigFishSystemAudio(sourceId) {
+    async captureBigFishSystemAudio(sourceId, recognizeAsMusic = false) {
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         throw new Error('当前 Electron 环境不支持桌面音频采集');
       }
@@ -1505,6 +1527,7 @@
         const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextCtor) throw new Error('当前环境不支持 Web Audio');
         capture.context = new AudioContextCtor({ sampleRate: 16000 });
+        await capture.context.resume();
         capture.source = capture.context.createMediaStreamSource(audioStream);
         capture.processor = capture.context.createScriptProcessor(4096, 1, 1);
         capture.gain = capture.context.createGain();
@@ -1537,6 +1560,24 @@
         }
         const pcm = resampleMono(combined, capture.context.sampleRate, 16000);
         const wav = encodePcmWav(pcm, 16000);
+        if (recognizeAsMusic) {
+          const response = await fetch(BASE + '/bigfish/music/recognize', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ audioBase64: toBase64(wav) }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false)
+            throw new Error(payload.message || payload.reason || '歌曲指纹识别服务失败');
+          const recognition = payload.recognition;
+          if (recognition?.status === 'matched') {
+            return '歌曲识别：' + recognition.match.title + ' — ' + recognition.match.artist;
+          }
+          if (recognition?.status === 'ambiguous') {
+            throw new Error('匹配到多个候选版本，请提供更长、更清晰的音频片段。');
+          }
+          throw new Error(recognition?.reason || '暂未匹配到歌曲；请检查 AcoustID 密钥和 fpcalc。');
+        }
         const response = await fetch(BASE + '/voice/hear', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
