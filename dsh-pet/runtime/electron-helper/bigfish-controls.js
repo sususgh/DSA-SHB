@@ -1668,7 +1668,11 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
-      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);\n      if (this.bigFishMusicAudioObjectUrl) {\n        URL.revokeObjectURL(this.bigFishMusicAudioObjectUrl);\n        this.bigFishMusicAudioObjectUrl = null;\n      }
+      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      if (this.bigFishMusicAudioObjectUrl) {
+        URL.revokeObjectURL(this.bigFishMusicAudioObjectUrl);
+        this.bigFishMusicAudioObjectUrl = null;
+      }
       this.bigFishStopLiveVision?.();
       this.bigFishStopLiveAudio?.();
       if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
