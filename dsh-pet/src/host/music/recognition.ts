@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 const execFileAsync = promisify(execFile);
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
-const MIN_DURATION_SECONDS = 8;
+const MIN_DURATION_SECONDS = 5;
 const MAX_DURATION_SECONDS = 120;
 const DEFAULT_MATCH_THRESHOLD = 0.72;
 
