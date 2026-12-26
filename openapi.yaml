@@ -1752,6 +1752,61 @@ paths:
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
 
+  /dsh-pet-7340/vision/analyze:
+    post:
+      tags: [Action]
+      operationId: analyzeVisionFrame
+      summary: 使用 DSH 当前模型分析一帧桌面画面
+      description: |
+        视觉分析专用端点。复用 DSH 当前对话模型选择、凭据和 LLM API，不建立第二套 API 配置。
+        与 POST /chat 不同，本端点不读取或写入普通聊天历史，也不把画面写入对话气泡。
+        原始图片通过宿主附件服务短暂接收后交给模型；长期学习只保存用户明确开启后台学习时产生的文本摘要候选，
+        且候选仍须用户审核。模型不支持图像输入时返回结构化 generate-error。
+      parameters:
+        - $ref: "#/components/parameters/PetIdQuery"
+        - $ref: "#/components/parameters/SurfaceQuery"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attachment]
+              properties:
+                text:
+                  type: string
+                  maxLength: 2000
+                  description: 视觉分析指令；缺省时使用默认桌面画面分析提示。
+                attachment:
+                  type: object
+                  required: [mediaType, data]
+                  properties:
+                    mediaType:
+                      type: string
+                      enum: [image/png, image/jpeg, image/webp, image/gif]
+                    data:
+                      type: string
+                      description: 不带 data URL 前缀的规范 base64 图片字节。
+      responses:
+        "200":
+          description: |
+            业务成功或失败均为 200。成功返回 { ok: true, text }；
+            失败通过 reason 区分 pet-required、unknown-pet、bad-request、provider-missing 与 generate-error。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ok, text]
+                    properties:
+                      ok:
+                        type: boolean
+                        const: true
+                      text:
+                        type: string
+                  - $ref: "#/components/schemas/FailureResponse"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
   /dsh-pet-7340/chat:
     get:
       tags: [Action]
