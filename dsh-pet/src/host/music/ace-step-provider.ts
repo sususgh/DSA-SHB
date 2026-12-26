@@ -107,7 +107,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     const options = optionsByProvider.get(this);
     if (!options) return false;
     try {
-      const base = options.baseUrl.replace(/\\/+$/, '') + '/';
+      const base = options.baseUrl.replace(/\/+$/, '') + '/';
       const response = await fetch(new URL('health', base), {
         signal: AbortSignal.timeout(3000),
         headers: options.apiKey ? { authorization: 'Bearer ' + options.apiKey } : undefined,
