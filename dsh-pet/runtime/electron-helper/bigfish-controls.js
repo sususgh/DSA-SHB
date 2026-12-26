@@ -1262,7 +1262,7 @@
       });
       composeSong.addEventListener('click', async () => {
         const prompt =
-          '请为我和大肥鱼创作一首完全原创的歌曲。请输出歌曲名、主题、完整原创歌词（含主歌/副歌标签）、建议速度(BPM)、曲风和配器说明。歌词必须原创，不得引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。请把完整歌词放在回答最前面，方便自动填入歌词框。';
+          '请为我和大肥鱼创作完整、可演唱的原创歌词。只输出歌词本身，并用[主歌1]、[副歌]、[主歌2]、[桥段]等标签分段；不要输出标题、解释、BPM、和弦或其他说明。歌词必须原创，不得引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。';
         const cursorBeforeRequest = nativeChatCursor;
         composeSong.disabled = true;
         musicState.textContent = '正在请当前 DSH 模型创作原创歌词；收到回复后会自动填入歌词框…';
