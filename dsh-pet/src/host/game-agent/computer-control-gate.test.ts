@@ -8,13 +8,14 @@ describe('ComputerControlGate', () => {
     const gate = new ComputerControlGate();
     assert.deepEqual(gate.status, { state: 'disabled' });
     assert.throws(
-      () => gate.authorize({
-        sessionId: 'session-1',
-        deviceId: 'pc-1',
-        capability: 'screen:read',
-        risk: 'normal',
-        actionId: 'read-screen',
-      }),
+      () =>
+        gate.authorize({
+          sessionId: 'session-1',
+          deviceId: 'pc-1',
+          capability: 'screen:read',
+          risk: 'normal',
+          actionId: 'read-screen',
+        }),
       /computer-control-disabled/,
     );
   });
@@ -72,13 +73,14 @@ describe('ComputerControlGate', () => {
     gate.revoke('user-disabled');
     assert.deepEqual(gate.status, { state: 'disabled' });
     assert.throws(
-      () => gate.authorize({
-        sessionId: 'session-1',
-        deviceId: 'pc-1',
-        capability: 'pointer:control',
-        risk: 'normal',
-        actionId: 'move-pointer',
-      }),
+      () =>
+        gate.authorize({
+          sessionId: 'session-1',
+          deviceId: 'pc-1',
+          capability: 'pointer:control',
+          risk: 'normal',
+          actionId: 'move-pointer',
+        }),
       /computer-control-disabled/,
     );
   });
