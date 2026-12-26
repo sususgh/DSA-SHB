@@ -29,7 +29,7 @@ import type { GameEventLearningWorker } from '../game-agent/learning-worker.ts';
 import type { AutonomousSkillLearningWorker } from '../game-agent/autonomous-skill-learning.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
-import type { WorkStatusStore } from '../work-status.ts';
+import type { WorkStatusStore } from '../work-status.ts';\nimport type { BigFishSingingProvider } from '../music/singing.ts';
 
 /** 一次路由调用的输入：URL 已解析，`rest` 是去掉前缀并解码后的路径。 */
 export interface RouteInput {
@@ -193,7 +193,7 @@ export interface PetRouteDeps {
   readonly voice: VoiceService;
   /** 语音识别服务（音频转文字；宿主没启用语音输入时由它自己回 unsupported）。 */
   readonly speech: HearService;
-  /** Music fingerprint recognition; credentials stay in the host process. */
+  /** Host-only full-song singing provider; credentials stay in the host process. */\n  readonly singing?: BigFishSingingProvider;\n  /** Music fingerprint recognition; credentials stay in the host process. */
   readonly recognizeMusic?: (
     audio: Uint8Array,
     signal?: AbortSignal,
