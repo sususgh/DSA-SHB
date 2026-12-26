@@ -1069,9 +1069,9 @@
           return;
         }
         captureAudio.disabled = true;
-        audioState.textContent = '正在采集 5 秒系统声音并调用 DSH 语音识别…';
+        audioState.textContent = musicToggle.checked ? '正在采集 5 秒系统声音并调用歌曲指纹识别…' : '正在采集 5 秒系统声音并调用 DSH 语音识别…';
         try {
-          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value, musicToggle.checked);
           audioTranscript.value = transcript;
           if (transcript.trim()) {
             await sendToNativeDsh(
@@ -1481,7 +1481,7 @@
       }
     },
 
-    async captureBigFishSystemAudio(sourceId) {
+    async captureBigFishSystemAudio(sourceId, recognizeAsMusic = false) {
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
         throw new Error('当前 Electron 环境不支持桌面音频采集');
       }
@@ -1505,6 +1505,7 @@
         const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextCtor) throw new Error('当前环境不支持 Web Audio');
         capture.context = new AudioContextCtor({ sampleRate: 16000 });
+        await capture.context.resume();
         capture.source = capture.context.createMediaStreamSource(audioStream);
         capture.processor = capture.context.createScriptProcessor(4096, 1, 1);
         capture.gain = capture.context.createGain();
@@ -1537,6 +1538,24 @@
         }
         const pcm = resampleMono(combined, capture.context.sampleRate, 16000);
         const wav = encodePcmWav(pcm, 16000);
+        if (recognizeAsMusic) {
+          const response = await fetch(BASE + '/bigfish/music/recognize', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ audioBase64: toBase64(wav) }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false)
+            throw new Error(payload.message || payload.reason || '歌曲指纹识别服务失败');
+          const recognition = payload.recognition;
+          if (recognition?.status === 'matched') {
+            return '歌曲识别：' + recognition.match.title + ' — ' + recognition.match.artist;
+          }
+          if (recognition?.status === 'ambiguous') {
+            throw new Error('匹配到多个候选版本，请提供更长、更清晰的音频片段。');
+          }
+          throw new Error(recognition?.reason || '暂未匹配到歌曲；请检查 AcoustID 密钥和 fpcalc。');
+        }
         const response = await fetch(BASE + '/voice/hear', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
