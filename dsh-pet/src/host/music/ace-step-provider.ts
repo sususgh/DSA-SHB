@@ -103,7 +103,9 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     }
   }
 
-  async generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult> {\n    const options = optionsByProvider.get(this);\n    if (!options) throw new Error('ACE-Step provider 配置不可用');
+  async generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult> {
+    const options = optionsByProvider.get(this);
+    if (!options) throw new Error('ACE-Step provider 配置不可用');
     if (!request.lyrics.trim()) throw new Error('歌词不能为空');
     if (!request.style.trim()) throw new Error('歌曲风格不能为空');
     if (signal?.aborted) throw new DOMException('请求已取消', 'AbortError');
