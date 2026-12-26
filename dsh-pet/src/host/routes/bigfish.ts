@@ -9,7 +9,8 @@ import { parseImageAttachment, type PetImageRef, type PetImageSink } from '../im
 import type { PetRouteDeps, RouteHandler } from './types.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';\nimport { validateBigFishSingingRequest, validateBigFishSingingResult } from '../music/singing.ts';
 
-export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {\n  if (input.rest === 'bigfish/music/status') {
+export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {
+  if (input.rest === 'bigfish/music/status') {
     if (input.method !== 'GET') return methodNotAllowed();
     return okResult({ ok: true, configured: Boolean(deps.singing), provider: deps.singing?.id ?? null });
   }
