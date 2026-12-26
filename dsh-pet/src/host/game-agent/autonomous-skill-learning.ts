@@ -8,7 +8,8 @@ export interface AutonomousSkillLearningState {
   readonly pending: boolean;
 }
 
-// Consent remains active until the user explicitly disables the worker or the DSH host stops.\nconst ACTIVE_CONSENT = Number.MAX_SAFE_INTEGER;
+// Consent remains active until the user explicitly disables the worker or the DSH host stops.
+const ACTIVE_CONSENT = Number.MAX_SAFE_INTEGER;
 const LEARNING_INTERVAL_MS = 15 * 60_000;
 const DAILY_LIMIT = 24;
 const MAX_RESULT_LENGTH = 8_000;
