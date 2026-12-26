@@ -44,7 +44,7 @@ describe('BigFish singing contract', () => {
     assert.equal(
       validateBigFishSingingRequest({
         ...request,
-        voiceReference: { ...request.voiceReference, bytes: new Uint8Array() },
+        voiceReference: {\n          bytes: new Uint8Array(),\n          mediaType: 'audio/wav',\n          source: 'bundled-asset',\n          authorized: true,\n        },
       }).ok,
       false,
     );
