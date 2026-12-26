@@ -770,36 +770,112 @@
       musicTranscript.placeholder = '采集后显示识别到的人声或歌词片段；嘈杂伴奏可能影响识别。';
       musicTranscript.readOnly = true;
       musicModule.appendChild(musicTranscript);
+      const musicLyrics = make('textarea');
+      musicLyrics.placeholder = '在这里粘贴原创歌词（也可以先点击“让大肥鱼创作歌词草案”，再把歌词复制到这里）…';
+      musicLyrics.maxLength = 12000;
+      musicModule.appendChild(musicLyrics);
+      const musicStyle = make('input');
+      musicStyle.value = '温暖轻快的中文流行歌曲，明亮钢琴、吉他与柔和鼓组';
+      musicStyle.placeholder = '歌曲风格 / 配器 / 氛围';
+      musicModule.appendChild(musicStyle);
+      const musicTempo = make('input');
+      musicTempo.type = 'number';
+      musicTempo.min = '40';
+      musicTempo.max = '240';
+      musicTempo.value = '112';
+      musicTempo.placeholder = 'BPM';
+      musicModule.appendChild(musicTempo);
       const musicActions = make('div', 'bf-actions');
       const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
       identifyMusicClues.disabled = true;
-      const composeSong = button('准备原创歌曲创作提示');
+      const composeSong = button('让大肥鱼创作歌词草案');
       composeSong.disabled = true;
-      const liveSingingStart = button('现场演唱（歌声引擎未接入）', 'bf-primary');
+      const liveSingingStart = button('生成歌曲并现场演唱', 'bf-primary');
       liveSingingStart.disabled = true;
-      musicActions.append(identifyMusicClues, composeSong, liveSingingStart);
+      const musicDownload = button('下载生成的 MP3');
+      musicDownload.disabled = true;
+      musicActions.append(identifyMusicClues, composeSong, liveSingingStart, musicDownload);
       musicModule.appendChild(musicActions);
+      const musicAudio = make('audio');
+      musicAudio.controls = true;
+      musicAudio.hidden = true;
+      musicAudio.preload = 'none';
+      musicModule.appendChild(musicAudio);
+      let musicAudioObjectUrl = null;
       const liveSingingNote = make(
         'p',
         'bf-muted',
-        '现场演唱需要可输出独立音频片段的歌声合成服务，以及获得授权的大肥鱼声音参考。目前仓库尚未配置真实歌声服务，因此此按钮保持禁用，不会用 TTS 冒充演唱。',
+        '使用 ACE-Step 1.5 生成带人声与伴奏的原创歌曲。默认使用原创合成音色；音乐模块独立开关，不会改变普通语音聊天。',
       );
       musicModule.appendChild(liveSingingNote);
-      const musicState = make(
-        'div',
-        'bf-muted',
-        '音乐模块已关闭。开启后可使用当前已接通的歌词线索分析与原创歌曲提示；真实现场演唱仍等待歌声引擎接入。',
-      );
+      const musicState = make('div', 'bf-muted', '音乐模块已关闭。开启后会检查本机 ACE-Step 1.5 服务。');
       musicModule.appendChild(musicState);
       panel.appendChild(musicModule);
-      musicToggle.addEventListener('change', () => {
+      musicToggle.addEventListener('change', async () => {
         musicModule.hidden = !musicToggle.checked;
         identifyMusicClues.disabled = !musicToggle.checked || !audioSourceSelect.value;
         composeSong.disabled = !musicToggle.checked;
         recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
-        musicState.textContent = musicToggle.checked
-          ? '音乐神经已独立开启；现场演唱服务尚未配置。'
-          : '音乐模块已关闭；普通语音聊天和系统听觉权限不受影响。';
+        liveSingingStart.disabled = true;
+        musicDownload.disabled = !musicAudioObjectUrl;
+        if (!musicToggle.checked) {
+          musicState.textContent = '音乐模块已关闭；普通语音聊天和系统听觉权限不受影响。';
+          return;
+        }
+        musicState.textContent = '正在检查本机 ACE-Step 1.5 歌曲生成服务…';
+        try {
+          const response = await fetch(BASE + '/bigfish/music/status', { cache: 'no-store' });
+          const status = await response.json();
+          if (!response.ok || status.ok !== true) throw new Error(status.message || '音乐服务状态查询失败');
+          liveSingingStart.disabled = !status.configured;
+          musicState.textContent = status.configured
+            ? '现场演唱引擎已连接：' + status.provider + '。填写歌词与曲风即可生成带人声和伴奏的歌曲。'
+            : '尚未连接 ACE-Step。请在运行桌面 Helper 的环境中设置 ACESTEP_API_URL，并重启插件。';
+        } catch (error) {
+          musicState.textContent = '检查音乐服务失败：' + String((error && error.message) || error);
+        }
+      });
+      musicDownload.addEventListener('click', () => {
+        if (!musicAudioObjectUrl) return;
+        const link = document.createElement('a');
+        link.href = musicAudioObjectUrl;
+        link.download = 'bigfish-original-song.mp3';
+        link.click();
+      });
+      liveSingingStart.addEventListener('click', async () => {
+        const lyrics = musicLyrics.value.trim();
+        const style = musicStyle.value.trim();
+        const tempoBpm = Number(musicTempo.value);
+        if (!lyrics || !style) {
+          musicState.textContent = '请先填写原创歌词和歌曲风格。';
+          return;
+        }
+        liveSingingStart.disabled = true;
+        musicState.textContent = '大肥鱼正在创作旋律、生成歌声与伴奏；生成时间取决于本机模型和硬件…';
+        try {
+          const response = await fetch(BASE + '/bigfish/music/sing', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ lyrics, style, language: 'zh', tempoBpm }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok !== true) throw new Error(payload.message || '歌曲生成失败');
+          const binary = atob(payload.audioBase64);
+          const bytes = new Uint8Array(binary.length);
+          for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+          const blob = new Blob([bytes], { type: payload.mediaType || 'audio/mpeg' });
+          if (musicAudioObjectUrl) URL.revokeObjectURL(musicAudioObjectUrl);
+          musicAudioObjectUrl = URL.createObjectURL(blob);
+          musicAudio.src = musicAudioObjectUrl;
+          musicAudio.hidden = false;
+          musicDownload.disabled = false;
+          musicState.textContent = '歌曲生成成功：人声、旋律与伴奏已合成。正在播放；也可以下载 MP3。';
+          await musicAudio.play().catch(() => undefined);
+        } catch (error) {
+          musicState.textContent = '现场演唱失败：' + String((error && error.message) || error);
+        } finally {
+          liveSingingStart.disabled = !musicToggle.checked;
+        }
       });
 
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
