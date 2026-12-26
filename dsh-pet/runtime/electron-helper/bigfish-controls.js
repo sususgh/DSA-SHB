@@ -747,6 +747,12 @@
       });
 
       panel.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
+      const musicEnabled = make('input');
+      musicEnabled.type = 'checkbox';
+      musicEnabled.checked = false;
+      const musicToggleLabel = make('label', 'bf-row');
+      musicToggleLabel.append(musicEnabled, make('strong', '', '启用独立音乐神经模块（默认关闭）'));
+      panel.appendChild(musicToggleLabel);
       panel.appendChild(
         make(
           'p',
@@ -766,7 +772,7 @@
       const recognizeMusicFile = button('指纹识别这首歌曲', 'bf-primary');
       recognizeMusicFile.disabled = true;
       musicFileInput.addEventListener('change', () => {
-        recognizeMusicFile.disabled = !musicFileInput.files?.length;
+        recognizeMusicFile.disabled = !musicEnabled.checked || !musicFileInput.files?.length;
       });
       recognizeMusicFile.addEventListener('click', async () => {
         const file = musicFileInput.files?.[0];
@@ -807,14 +813,22 @@
         } catch (error) {
           musicState.textContent = '指纹识别失败：' + String((error && error.message) || error);
         } finally {
-          recognizeMusicFile.disabled = !musicFileInput.files?.length;
+          recognizeMusicFile.disabled = !musicEnabled.checked || !musicFileInput.files?.length;
         }
       });
       const musicActions = make('div', 'bf-actions');
       const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
       identifyMusicClues.disabled = true;
       const composeSong = button('准备原创歌曲创作提示');
+      composeSong.disabled = true;
       musicActions.append(identifyMusicClues, recognizeMusicFile, composeSong);
+      musicEnabled.addEventListener('change', () => {
+        const enabled = musicEnabled.checked;
+        identifyMusicClues.disabled = !enabled || !audioSourceSelect.value;
+        recognizeMusicFile.disabled = !enabled || !musicFileInput.files?.length;
+        composeSong.disabled = !enabled;
+        musicState.textContent = enabled ? '音乐神经已开启；可选择音频文件进行指纹识别。' : '音乐神经已关闭；不会主动处理音乐。';
+      });
       panel.appendChild(musicActions);
       const musicState = make(
         'div',
@@ -966,7 +980,7 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled = !musicEnabled.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.screenObservation !== true) {
           stopLiveVision();
           void window.petBridge.stopGameObserver().catch(() => {});
@@ -1072,7 +1086,7 @@
           audioState.textContent = '刷新音频源失败：' + String((error && error.message) || error);
         }
         captureAudio.disabled = !audioSourceSelect.value;
-        identifyMusicClues.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !musicEnabled.checked || !audioSourceSelect.value;
       };
       refreshAudioSources.addEventListener('click', () => void refreshSystemAudioSources());
       audioSourceSelect.addEventListener('change', () => {
@@ -1140,7 +1154,7 @@
         } catch (error) {
           musicState.textContent = '音乐片段处理失败：' + String((error && error.message) || error);
         } finally {
-          identifyMusicClues.disabled = false;
+          identifyMusicClues.disabled = !musicEnabled.checked || !audioSourceSelect.value;
         }
       });
       composeSong.addEventListener('click', async () => {
