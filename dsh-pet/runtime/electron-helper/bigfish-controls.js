@@ -697,6 +697,7 @@
       const audioState = make('div', 'bf-muted', '系统声音尚未采集。持续识别仅处理你选择的音频源。');
       panel.appendChild(audioState);
       const stopLiveAudio = () => {
+        this.bigFishLiveAudioActive = false;
         this.stopBigFishAudioCapture();
         this.bigFishLiveAudioTimer = undefined;
         liveAudioStart.disabled = false;
@@ -718,6 +719,7 @@
         stopLiveAudio();
         liveAudioStart.disabled = true;
         liveAudioStop.disabled = false;
+        this.bigFishLiveAudioActive = true;
         audioState.textContent = '正在建立持续音频流…';
         try {
           await this.startBigFishContinuousSystemAudio(
@@ -1020,6 +1022,10 @@
       };
       refreshAudioSources.addEventListener('click', () => void refreshSystemAudioSources());
       audioSourceSelect.addEventListener('change', () => {
+        if (this.bigFishLiveAudioActive) {
+          stopLiveAudio();
+          audioState.textContent = '音频来源已更改，旧来源的持续采集已停止；请重新启动识别。';
+        }
         captureAudio.disabled = !audioSourceSelect.value;
         identifyMusicClues.disabled = !audioSourceSelect.value;
       });
