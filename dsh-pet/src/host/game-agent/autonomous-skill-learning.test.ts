@@ -23,6 +23,23 @@ describe('BigFish autonomous skill learning', () => {
     worker.stop();
   });
 
+  test('keeps unattended consent active beyond the old 30-second lease until explicitly stopped', () => {
+    const memory = new NeuralMemoryStore('/tmp/not-used.json');
+    let now = 1_800_000_000_000;
+    const worker = new AutonomousSkillLearningWorker({
+      memory,
+      sendToActiveSession: async () => ({ ok: false as const, message: 'not-used' }),
+      getActiveSessionId: () => 'dsh-session',
+      now: () => now,
+    });
+    worker.setConsent(true, true);
+    now += 60_000;
+    assert.equal(worker.getState().enabled, true);
+    worker.setConsent(false);
+    assert.equal(worker.getState().enabled, false);
+    worker.stop();
+  });
+
   test('sends research through the active DSH session and stores cited results as candidates', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bigfish-skill-learning-'));
     try {
