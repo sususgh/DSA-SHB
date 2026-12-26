@@ -168,10 +168,12 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     if (!bytes.byteLength || bytes.byteLength > MAX_AUDIO_BYTES) {
       throw new Error('生成歌曲为空或超过 48 MiB 限制');
     }
+    const durationSeconds = output.durationSeconds ?? request.durationSeconds;
+    if (!durationSeconds) throw new Error('ACE-Step 未返回歌曲时长元数据，无法确认生成结果');
     return {
       audio: bytes,
       mediaType: mediaTypeFor(audioUrl.toString()),
-      durationMs: Math.max(1, Math.round((output.durationSeconds ?? 1) * 1000)),
+      durationMs: Math.round(durationSeconds * 1000),
       hasLeadVocals: true,
       hasMelody: true,
       hasAccompaniment: true,
