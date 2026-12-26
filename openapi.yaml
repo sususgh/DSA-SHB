@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: dsh-pet HTTP API
-  version: 0.4.23
+  version: 0.4.24
   summary: DSH 桌宠插件的宿主 HTTP 接口
   description: |
     dsh-pet 的宿主（host）半侧通过 DSH 的 `webServer` 服务注册**一条前缀路由** `/dsh-pet-7340`，
@@ -3948,6 +3948,107 @@ paths:
         "413":
           description: 请求体超过 32 KiB
 
+
+  /dsh-pet-7340/bigfish/music/status:
+    get:
+      tags: [Action]
+      operationId: getBigFishSingingStatus
+      summary: 检查 ACE-Step 歌曲生成服务状态
+      description: 检查宿主是否配置了 ACE-Step，并通过本机 health endpoint 验证服务当前可访问。
+      responses:
+        "200":
+          description: 服务配置与可用状态。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, configured, available, provider]
+                properties:
+                  ok:
+                    type: boolean
+                  configured:
+                    type: boolean
+                  available:
+                    type: boolean
+                  provider:
+                    type: string
+                    nullable: true
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+
+  /dsh-pet-7340/bigfish/music/sing:
+    post:
+      tags: [Action]
+      operationId: generateBigFishSong
+      summary: 生成大肥鱼原创歌曲
+      description: |
+        使用宿主配置的 ACE-Step 1.5 服务，根据原创歌词和曲风生成包含主唱人声、旋律与伴奏的完整音频。
+        音乐模块由客户端独立控制且默认关闭；接口完成后返回 Base64 音频。该流程为批量生成后播放，
+        不提供低延迟实时流式演唱。声音参考素材不是必需项，默认使用原创合成音色。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lyrics, style]
+              properties:
+                lyrics:
+                  type: string
+                  minLength: 1
+                  maxLength: 12000
+                style:
+                  type: string
+                  minLength: 1
+                language:
+                  type: string
+                  default: zh
+                mood:
+                  type: string
+                tempoBpm:
+                  type: integer
+                  minimum: 40
+                  maximum: 240
+                durationSeconds:
+                  type: number
+                  minimum: 10
+                  maximum: 600
+      responses:
+        "200":
+          description: 歌曲生成结果；业务失败以 ok=false 表示。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  provider:
+                    type: string
+                  mediaType:
+                    type: string
+                    enum: [audio/wav, audio/mpeg, audio/mp4, audio/ogg, audio/flac]
+                  durationMs:
+                    type: integer
+                  audioBase64:
+                    type: string
+                    contentEncoding: base64
+                  hasLeadVocals:
+                    type: boolean
+                  hasMelody:
+                    type: boolean
+                  hasAccompaniment:
+                    type: boolean
+                  reason:
+                    type: string
+                  message:
+                    type: string
+        "400":
+          description: 请求体 JSON 无效或歌词/曲风/参数未通过验证。
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
 
   /dsh-pet-7340/bigfish/chat:
     post:

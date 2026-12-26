@@ -124,7 +124,16 @@ dsh-pet 的宿主半侧向 DSH 自己的 Web 服务注册了**一条前缀路由
 | `GET /dsh-pet-7340/voice/voices` | 音色目录（按 provider 分组） |
 | `GET /dsh-pet-7340/voice/hear-providers` | 识别实现目录 |
 
-## 十、待办事项
+## 十、音乐生成与演唱
+
+| 接口 | 功能 |
+| --- | --- |
+| `GET /dsh-pet-7340/bigfish/music/status` | 检查本机 ACE-Step 1.5 服务是否实际可访问 |
+| `POST /dsh-pet-7340/bigfish/music/sing` | 根据原创歌词与曲风生成包含人声、旋律和伴奏的完整歌曲，返回 MP3 Base64 |
+
+音乐模块默认关闭。需在启动 DSH / 桌面 Helper 的环境中设置 `ACESTEP_API_URL`，可选设置 `ACESTEP_API_KEY`；歌曲生成完成后，客户端负责播放与保存。当前是先生成完整歌曲再播放，不是低延迟实时流式演唱。详细部署步骤见 [docs/bigfish-singing.md](docs/bigfish-singing.md)。
+
+## 十一、待办事项
 
 | 接口 | 功能 |
 | --- | --- |

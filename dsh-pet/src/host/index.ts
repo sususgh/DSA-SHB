@@ -41,6 +41,7 @@ import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
 import { recognizeMusicWithChromaprint } from './music/recognition.ts';
+import { AceStepSingingProvider } from './music/ace-step-provider.ts';
 import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
 import { join } from 'node:path';
@@ -306,6 +307,22 @@ export function apply(ctx: any): void {
     },
   });
 
+  const createSingingProvider = () => {
+    const endpoint = process.env.ACESTEP_API_URL?.trim();
+    if (!endpoint) return undefined;
+    try {
+      return new AceStepSingingProvider({
+        baseUrl: endpoint,
+        apiKey: process.env.ACESTEP_API_KEY?.trim() || undefined,
+      });
+    } catch (error) {
+      log.warn(
+        '[dsh-pet] ACE-Step singing provider disabled: ' + (error instanceof Error ? error.message : String(error)),
+      );
+      return undefined;
+    }
+  };
+
   const deps: PetRouteDeps = {
     ...setup,
     ...petLookup,
@@ -359,6 +376,8 @@ export function apply(ctx: any): void {
         return typeof provider === 'string' && provider ? provider : undefined;
       },
     }),
+    // ACE-Step is opt-in; invalid endpoint configuration must not stop the rest of SHB.
+    singing: createSingingProvider(),
     // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
     // The API key is resolved only in the host process and never sent to the renderer.
     recognizeMusic: async (audio, signal) => {

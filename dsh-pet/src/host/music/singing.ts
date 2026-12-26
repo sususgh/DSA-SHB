@@ -1,21 +1,19 @@
 /**
  * BigFish singing-provider contract.
  *
- * A singing provider must generate a complete mixed song (lead vocal + melody +
- * accompaniment), not speech/TTS. The host resolves provider credentials and
- * reads bundled reference audio; renderer code never receives credentials.
+ * A provider must return a complete mixed song (lead vocal + melody +
+ * accompaniment), never speech/TTS or an instrumental-only render.
+ * A voice reference is optional: the default is an original synthetic voice.
+ * Any supplied reference must be explicitly authorized by its owner.
  *
  * @module dsh-pet/src/host/music/singing
  */
-
 export type BigFishAudioMime = 'audio/wav' | 'audio/mpeg' | 'audio/mp4' | 'audio/ogg' | 'audio/flac';
 
 export interface BigFishVoiceReference {
-  /** Bytes read by the host from an approved bundled or user-provided asset. */
   readonly bytes: Uint8Array;
   readonly mediaType: BigFishAudioMime;
   readonly source: 'bundled-asset' | 'user-provided';
-  /** Explicitly confirms the reference may be used for voice modeling. */
   readonly authorized: true;
 }
 
@@ -25,8 +23,8 @@ export interface BigFishSingingRequest {
   readonly language?: string;
   readonly mood?: string;
   readonly tempoBpm?: number;
-  readonly voiceReference: BigFishVoiceReference;
-  /** Require a complete mixed master, not an instrumental or speech render. */
+  readonly durationSeconds?: number;
+  readonly voiceReference?: BigFishVoiceReference;
   readonly output: 'full-song-with-vocals-and-accompaniment';
 }
 
@@ -41,14 +39,10 @@ export interface BigFishSingingResult {
 
 export interface BigFishSingingProvider {
   readonly id: string;
+  healthCheck?(): Promise<boolean>;
   generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult>;
 }
 
-/**
- * One independently decodable audio segment for live performance.
- * Providers must emit complete short WAV segments so the desktop player can
- * schedule them without waiting for a full-song render.
- */
 export interface BigFishLiveSingingChunk {
   readonly sequence: number;
   readonly audio: Uint8Array;
@@ -58,13 +52,11 @@ export interface BigFishLiveSingingChunk {
   readonly hasAccompaniment: true;
 }
 
-/** Streaming provider contract for live singing; ordinary TTS is not compatible. */
 export interface BigFishLiveSingingProvider {
   readonly id: string;
   stream(request: BigFishSingingRequest, signal?: AbortSignal): AsyncIterable<BigFishLiveSingingChunk>;
 }
 
-/** Reject chunks that cannot be independently decoded or are not real vocal music. */
 export function validateBigFishLiveSingingChunk(chunk: BigFishLiveSingingChunk): boolean {
   const bytes = chunk.audio;
   return (
@@ -87,24 +79,16 @@ export type BigFishSingingValidation =
 const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
 const MAX_LYRICS_LENGTH = 12_000;
 
-/**
- * Validate a request before handing it to a host-configured singing provider.
- * This intentionally does not fall back to TTS or instrumental-only output.
- */
 export function validateBigFishSingingRequest(request: BigFishSingingRequest): BigFishSingingValidation {
   if (!request.lyrics.trim()) return { ok: false, reason: '歌词不能为空' };
-  if (request.lyrics.length > MAX_LYRICS_LENGTH) {
-    return { ok: false, reason: '歌词过长' };
-  }
+  if (request.lyrics.length > MAX_LYRICS_LENGTH) return { ok: false, reason: '歌词过长' };
   if (!request.style.trim()) return { ok: false, reason: '必须指定歌曲风格' };
-  if (!request.voiceReference.authorized) {
-    return { ok: false, reason: '声音参考素材尚未获得使用授权' };
-  }
-  if (request.voiceReference.bytes.byteLength === 0) {
-    return { ok: false, reason: '声音参考素材为空' };
-  }
-  if (request.voiceReference.bytes.byteLength > MAX_REFERENCE_BYTES) {
-    return { ok: false, reason: '声音参考素材超过 20 MiB 限制' };
+  if (request.voiceReference) {
+    if (!request.voiceReference.authorized) return { ok: false, reason: '声音参考素材尚未获得使用授权' };
+    if (request.voiceReference.bytes.byteLength === 0) return { ok: false, reason: '声音参考素材为空' };
+    if (request.voiceReference.bytes.byteLength > MAX_REFERENCE_BYTES) {
+      return { ok: false, reason: '声音参考素材超过 20 MiB 限制' };
+    }
   }
   if (
     request.tempoBpm !== undefined &&
@@ -112,10 +96,15 @@ export function validateBigFishSingingRequest(request: BigFishSingingRequest): B
   ) {
     return { ok: false, reason: '速度必须在 40–240 BPM 之间' };
   }
+  if (
+    request.durationSeconds !== undefined &&
+    (!Number.isFinite(request.durationSeconds) || request.durationSeconds < 10 || request.durationSeconds > 600)
+  ) {
+    return { ok: false, reason: '歌曲时长必须在 10–600 秒之间' };
+  }
   return { ok: true, request };
 }
 
-/** Reject provider responses that would otherwise be mislabeled as singing. */
 export function validateBigFishSingingResult(result: BigFishSingingResult): boolean {
   return (
     result.audio.byteLength > 0 &&

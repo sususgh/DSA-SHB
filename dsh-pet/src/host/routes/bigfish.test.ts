@@ -171,4 +171,45 @@ describe('handleBigFishRoutes', () => {
     assert.equal(result.obj.reason, 'generate-error');
     assert.equal(result.obj.message, 'no active session');
   });
+
+  test('reports when the singing engine is not configured', async () => {
+    const result = json(
+      await call('POST', 'bigfish/music/sing', JSON.stringify({ lyrics: '原创歌词', style: '流行' })),
+    );
+    assert.equal(result.obj.ok, false);
+    assert.equal(result.obj.reason, 'unsupported');
+  });
+
+  test('generates a complete song through the configured singing provider', async () => {
+    let receivedLyrics = '';
+    const dependencies = deps({
+      singing: {
+        id: 'fake-ace-step',
+        generate: async (request) => {
+          receivedLyrics = request.lyrics;
+          return {
+            audio: new Uint8Array([1, 2, 3]),
+            mediaType: 'audio/mpeg' as const,
+            durationMs: 42_000,
+            hasLeadVocals: true as const,
+            hasMelody: true as const,
+            hasAccompaniment: true as const,
+          };
+        },
+      },
+    });
+    const result = json(
+      await call(
+        'POST',
+        'bigfish/music/sing',
+        JSON.stringify({ lyrics: '原创歌词', style: '轻快流行', tempoBpm: 120 }),
+        '',
+        dependencies,
+      ),
+    );
+    assert.equal(result.obj.ok, true);
+    assert.equal(result.obj.provider, 'fake-ace-step');
+    assert.equal(result.obj.audioBase64, Buffer.from([1, 2, 3]).toString('base64'));
+    assert.equal(receivedLyrics, '原创歌词');
+  });
 });
