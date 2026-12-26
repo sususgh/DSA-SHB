@@ -1,0 +1,125 @@
+/**
+ * BigFish-to-DSH native conversation ingress.
+ *
+ * The desktop pet submits a user message to the currently active DSH Agent;
+ * it never creates a second chat history or calls a model provider directly.
+ * @module dsh-pet/src/host/routes/bigfish
+ */
+import { parseImageAttachment, type PetImageRef, type PetImageSink } from '../image-attachment.ts';
+import type { PetRouteDeps, RouteHandler } from './types.ts';
+import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
+
+export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {
+  if (input.rest === 'bigfish/events') {
+    if (input.method !== 'GET') return methodNotAllowed();
+    const after = Number(input.url.searchParams.get('after') ?? '0');
+    if (!Number.isSafeInteger(after) || after < 0) return failResult('bad-request', 'after 必须是非负整数');
+    return okResult({ ok: true, events: deps.getBigFishEvents(after) });
+  }
+  if (input.rest === 'bigfish/learn') {
+    if (input.method !== 'POST') return methodNotAllowed();
+    let raw: Record<string, unknown>;
+    try {
+      raw = (JSON.parse(input.body ?? 'null') as Record<string, unknown> | null) ?? {};
+    } catch {
+      return invalidJson();
+    }
+    const content = typeof raw.content === 'string' ? raw.content.trim() : '';
+    const topicId =
+      typeof raw.topicId === 'string' && raw.topicId.trim() ? raw.topicId.trim().slice(0, 128) : 'general';
+    if (!content) return failResult('bad-request', '学习内容不能为空');
+    if (content.length > 8000) return failResult('bad-request', '单次学习内容不能超过 8000 字');
+    try {
+      const prompt =
+        '请学习并理解下面的资料，将其作为新知识融入当前对话上下文。请先提炼核心事实、概念、规则和可复用方法；区分资料明确陈述与推断；若需要补充最新信息，可使用当前 DSH 会话已配置的工具。不要声称已训练模型权重。请给出结构化、可复查的学习摘要。\n\n学习主题：' +
+        topicId +
+        '\n资料内容：\n' +
+        content;
+      const sent = await deps.sendToActiveSession(prompt);
+      if (!sent.ok) return failResult('generate-error', sent.message);
+      const chunks = content.match(/[\s\S]{1,1000}/g) ?? [];
+      const now = Date.now();
+      const saved = [];
+      for (let index = 0; index < chunks.length; index += 1) {
+        const id =
+          'bigfish-learn-' + now.toString(36) + '-' + index.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        const item = await deps.neuralMemory.addCandidate({
+          id,
+          sessionId: sent.sessionId,
+          topicId,
+          now: now + index,
+          evidence: [
+            {
+              modality: 'text',
+              sourceId: 'dsh-native-learning:' + sent.messageId + ':' + index,
+              observedAt: now,
+              modelId: 'dsh-active-conversation',
+              confidence: 1,
+              summary: chunks[index],
+            },
+          ],
+        });
+        saved.push(
+          await deps.neuralMemory.verify(item.id, '用户明确发起学习；原始文本分段保存在本机神经记忆库。', now + index),
+        );
+      }
+      return okResult({
+        ok: true,
+        sessionId: sent.sessionId,
+        messageId: sent.messageId,
+        savedMemories: saved.length,
+        topicId,
+      });
+    } catch (error) {
+      deps.ctx.logger?.warn?.(
+        '[dsh-pet] BigFish learning failed: ' + (error instanceof Error ? error.message : String(error)),
+      );
+      return failResult('generate-error', '学习请求已处理失败；请检查本地记忆存储和 DSH 会话状态');
+    }
+  }
+  if (input.rest !== 'bigfish/chat') return undefined;
+  if (input.method !== 'POST') return methodNotAllowed();
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (JSON.parse(input.body ?? 'null') as Record<string, unknown> | null) ?? {};
+  } catch {
+    return invalidJson();
+  }
+
+  const text = typeof parsed.text === 'string' ? parsed.text.trim() : '';
+  if (!text) return failResult('bad-request', '消息为空');
+  if (text.length > 8000) return failResult('bad-request', '消息过长（限 8000 字）');
+
+  let image: PetImageRef | undefined;
+  if (parsed.attachment !== undefined) {
+    const admitted = parseImageAttachment(parsed.attachment);
+    if (!admitted.ok) return failResult('bad-request', admitted.message);
+    const sink = deps.optionalService('attachments') as PetImageSink | undefined;
+    if (typeof sink?.saveImages !== 'function') {
+      return failResult('unsupported', '当前 DSH 宿主没有可用的图片附件服务');
+    }
+    const maxBytes = sink.imageLimits?.maxImageBytes;
+    if (maxBytes !== undefined && admitted.bytes.length > maxBytes) {
+      return failResult('bad-request', `图片过大（上限 ${maxBytes} 字节）`);
+    }
+    try {
+      const [ref] = await sink.saveImages([{ data: admitted.bytes, mediaType: admitted.mediaType }]);
+      if (!ref) return failResult('generate-error', 'DSH 附件服务没有返回图片引用');
+      image = ref;
+    } catch (error) {
+      return failResult('generate-error', error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  try {
+    const result = await deps.sendToActiveSession(text, image);
+    if (!result.ok) return failResult('generate-error', result.message);
+    return okResult({ ok: true, sessionId: result.sessionId, messageId: result.messageId });
+  } catch (error) {
+    deps.ctx.logger?.warn?.(
+      '[dsh-pet] BigFish native chat delivery failed: ' + (error instanceof Error ? error.message : String(error)),
+    );
+    return failResult('generate-error', '发送到 DSH 原生会话失败');
+  }
+};

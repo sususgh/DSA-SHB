@@ -210,10 +210,15 @@ describe('POST /vision/analyze', () => {
   test('合法图片调用专用视觉模型入口，不写入普通聊天历史', async () => {
     const { sink } = makeSink();
     const { deps, calls, visionCalls } = makeDeps(sink);
-    const body = jsonBody(await handleChatRoutes(deps, postVision({
-      text: '分析当前桌面',
-      attachment: { mediaType: 'image/png', data: PNG_BASE64 },
-    })));
+    const body = jsonBody(
+      await handleChatRoutes(
+        deps,
+        postVision({
+          text: '分析当前桌面',
+          attachment: { mediaType: 'image/png', data: PNG_BASE64 },
+        }),
+      ),
+    );
     assert.equal(body.ok, true);
     assert.equal(body.text, '识别到桌面窗口');
     assert.equal(calls.length, 0);

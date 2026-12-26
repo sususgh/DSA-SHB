@@ -3,6 +3,8 @@
  * 装配顺序不能改：`getHandlePetRoute` 惰性取用（`httpRoute` 在本函数后段才创建），`startHelper` 必须最后调用。
  * @module dsh-pet/src/host/index
  */
+import { createUserMessage, type ContentBlock } from '@deepseek-ai/dsh-llm';
+import type { PetImageRef } from './image-attachment.ts';
 import { createHostSetup } from './plugin/setup.ts';
 import { readAllConfig } from './config.ts';
 import { currentEnvironment, setCityProvider } from './environment.ts';
@@ -44,12 +46,13 @@ import { join } from 'node:path';
 import { GameLearningStore } from './game-agent/game-learning.ts';
 import { NeuralMemoryStore } from './game-agent/neural-memory-store.ts';
 import { GameEventLearningWorker } from './game-agent/learning-worker.ts';
+import { AutonomousSkillLearningWorker } from './game-agent/autonomous-skill-learning.ts';
 import type { PetRouteDeps } from './routes/types.ts';
 
 /** 插件行 id（与 cordis.patch.yml 一致） */
 export const name = 'pet';
 /** 需要注入的服务：webServer（路由）+ agentDefaultModel（当前服务商）+ credentials（凭证）+ llm（对话模型调用）+ commands（/balance 斜杠命令）+ connection（桌面 Helper「打开 AI 设置」用的已鉴权站点 URL） */
-export const inject = ['webServer', 'agentDefaultModel', 'credentials', 'llm', 'commands', 'connection'];
+export const inject = ['webServer', 'agentDefaultModel', 'credentials', 'llm', 'commands', 'connection', 'agents'];
 
 /** 检索查询的改写提示词：结合最近几轮还原指代，只要一条能拿去检索的查询，不要解释、不要多行。 */
 const REWRITE_QUERY_SYSTEM =
@@ -107,6 +110,120 @@ export function apply(ctx: any): void {
   const chatMemory = createChatMemory({ ctx, configPaths, log, memeDirsFor, playback, state, userRoot });
   const { lastWhisperAt, publishWhisper, publishSleepTalk, chatWithPet, getActivePetId, setActivePetId } = chatMemory;
 
+  // 本地长期记忆在会话桥之前初始化，供大肥鱼后续对话检索；文件位于插件用户数据目录。
+  const neuralMemory = new NeuralMemoryStore(join(userRoot, 'bigfish-neural-memory.json'));
+
+  // 大肥鱼的文本输入直接进入最近一条由用户发起的 DSH 原生会话。
+  // 不创建第二份 chat memory，也不调用 ctx.llm；模型选择、工具与密钥仍由 DSH Agent 管理。
+  let activeBigFishSessionId: string | undefined;
+  const skillLearningWorkerRef: { current?: AutonomousSkillLearningWorker } = {};
+  let bigFishEventCursor = 0;
+  const bigFishEventBuffer: Array<{
+    id: number;
+    role: 'user' | 'assistant';
+    text: string;
+    time: number;
+  }> = [];
+  const getBigFishEvents = (after: number) => bigFishEventBuffer.filter((event) => event.id > after);
+  const appendBigFishEvent = (role: 'user' | 'assistant', text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    bigFishEventBuffer.push({
+      id: ++bigFishEventCursor,
+      role,
+      text: clean.slice(0, 8000),
+      time: Date.now(),
+    });
+    if (bigFishEventBuffer.length > 100) bigFishEventBuffer.splice(0, bigFishEventBuffer.length - 100);
+  };
+  ctx.effect(() => {
+    const dispose = ctx.on('session/event', (session: unknown, event: unknown) => {
+      const item = event as {
+        type?: string;
+        data?: {
+          source?: { kind?: string };
+          content?: Array<{ type?: string; text?: string }>;
+          message?: { content?: Array<{ type?: string; text?: string }> };
+        };
+      } | null;
+      if (!item) return;
+      const subject = session as { id?: unknown; header?: { id?: unknown } } | null;
+      const sessionId = String(subject?.header?.id ?? subject?.id ?? '');
+      if (!sessionId || sessionId === 'unknown') return;
+      const header = subject?.header as { origin?: unknown; delegationDepth?: unknown } | undefined;
+      if (header?.origin === 'subagent' || (typeof header?.delegationDepth === 'number' && header.delegationDepth > 0))
+        return;
+      if (item.type === 'user/message' && item.data?.source?.kind === 'user') {
+        if (activeBigFishSessionId !== sessionId) bigFishEventBuffer.length = 0;
+        activeBigFishSessionId = sessionId;
+      }
+      if (sessionId !== activeBigFishSessionId) return;
+      const role = item.type === 'user/message' ? 'user' : item.type === 'assistant/message' ? 'assistant' : undefined;
+      if (!role) return;
+      const message = role === 'user' ? item.data : item.data?.message;
+      const content = message?.content;
+      if (!Array.isArray(content)) return;
+      const text = content
+        .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+        .map((block) => block.text)
+        .join('');
+      appendBigFishEvent(role, text);
+      if (role === 'assistant') skillLearningWorkerRef.current?.observeAssistantMessage(sessionId, text);
+    });
+    return () => {
+      dispose();
+      activeBigFishSessionId = undefined;
+    };
+  }, 'dsh-pet: BigFish active native session');
+
+  const sendToActiveSession = async (text: string, image?: PetImageRef) => {
+    const sessionId = activeBigFishSessionId;
+    if (!sessionId) {
+      return {
+        ok: false as const,
+        message: '尚未检测到当前 DSH 会话。请先在 DSH 原生聊天中发送一条消息，再从大肥鱼发送。',
+      };
+    }
+    const agent = ctx.agents.get(sessionId);
+    if (!agent) {
+      return { ok: false as const, message: '当前 DSH 会话已不在运行，请在 DSH 中重新打开会话后再试。' };
+    }
+    const memories = await neuralMemory.list();
+    const remembered = memories
+      .filter((item) => item.status === 'verified')
+      .slice(0, 8)
+      .map((item) => item.evidence.map((entry) => entry.summary).join(' / '))
+      .filter(Boolean);
+    const contextualText = remembered.length
+      ? '[大肥鱼本机长期记忆（仅作上下文；如与当前可靠资料冲突，请指出并更新）：\n' +
+        remembered.map((item, index) => index + 1 + '. ' + item).join('\n') +
+        '\n]\n\n' +
+        text
+      : text;
+    const content: ContentBlock[] = [{ type: 'text', text: contextualText }];
+    if (image) {
+      content.push({
+        type: 'image',
+        attachment: image as unknown as Extract<ContentBlock, { type: 'image' }>['attachment'],
+      });
+    }
+    const message = createUserMessage({
+      content,
+      source: { kind: 'user' },
+    });
+    agent.followup(message);
+    return { ok: true as const, sessionId, messageId: message.id };
+  };
+
+  const autonomousSkillLearning = new AutonomousSkillLearningWorker({
+    memory: neuralMemory,
+    sendToActiveSession: (text) => sendToActiveSession(text),
+    getActiveSessionId: () =>
+      activeBigFishSessionId && ctx.agents.get(activeBigFishSessionId) ? activeBigFishSessionId : undefined,
+  });
+  skillLearningWorkerRef.current = autonomousSkillLearning;
+  ctx.effect(() => () => autonomousSkillLearning.stop(), 'dsh-pet: BigFish autonomous skill learning lifecycle');
+
   const balancePoll = createBalancePoll({ ctx, configPaths, getActivePetId, log, state, standaloneAiBalance });
   const { effectivePetList, balancePeriodSec, whisperPeriodSec, refreshBalance, resolveActivePetId, petDisplayName } =
     balancePoll;
@@ -116,7 +233,6 @@ export function apply(ctx: any): void {
   // 游戏经验独立于对话记忆：只保存可验证的行为指标，不将原始游戏画面写入记忆。
   const gameLearning = new GameLearningStore(join(userRoot, 'game-learning.json'));
   // 多模态情景记忆只持久化有来源的短摘要，不落盘原始图像或音频。
-  const neuralMemory = new NeuralMemoryStore(join(userRoot, 'bigfish-neural-memory.json'));
   const learningWorker = new GameEventLearningWorker(neuralMemory);
 
   const desktopHelper = createDesktopHelper({
@@ -198,7 +314,8 @@ export function apply(ctx: any): void {
     analyzeVisionImage: async (_petId: string, userText: string, image: import('./image-attachment.ts').PetImageRef) =>
       generateChat({
         ctx,
-        system: '你是大肥鱼的实时视觉观察模块。请准确描述图像中可见的桌面、应用、游戏或网页视频内容；提取清晰可读的重要文字，区分事实与推测，不要声称看到了图像中不存在的内容。回答简洁、具体。',
+        system:
+          '你是大肥鱼的实时视觉观察模块。请准确描述图像中可见的桌面、应用、游戏或网页视频内容；提取清晰可读的重要文字，区分事实与推测，不要声称看到了图像中不存在的内容。回答简洁、具体。',
         history: [],
         userText,
         pool: [],
@@ -209,10 +326,13 @@ export function apply(ctx: any): void {
     ...desktopHelper,
     ...sessionNotify,
     ctx,
+    sendToActiveSession,
+    getBigFishEvents,
     todos,
     gameLearning,
     neuralMemory,
     learningWorker,
+    skillLearning: autonomousSkillLearning,
     // 环境查询：/environment 与 system 时间行共用同一个取数口。
     // 传了 city 就照传（空串 = 忽略配置、按 IP 定位，设置页「检测」走这条）；
     // 没传则交回 currentEnvironment 里注入的读取口。

@@ -23,7 +23,7 @@
     {
       name: 'backgroundLearning',
       label: '后台学习',
-      detail: '在你明确开启后，将实时视觉分析摘要按频率限制写入待审核记忆候选；不保存原始画面内容到记忆。',
+      detail: '仅把已校验的结构化游戏事件写成待审核记忆候选；每 10 秒续租，helper 关闭后 30 秒自动失效。',
       active: true,
     },
     {
@@ -159,6 +159,221 @@
       const statusLine = make('div', 'bf-status', '正在读取能力状态…');
       panel.appendChild(statusLine);
 
+      panel.appendChild(make('div', 'bf-section', 'DSH 原生对话 · 共用当前会话'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '这里发送的文字会进入最近一条由你发起的 DSH 原生会话，继续使用 DSH 当前模型、工具和密钥。不会另建聊天记录。',
+        ),
+      );
+      const nativeChatInput = make('textarea');
+      nativeChatInput.placeholder = '给大肥鱼说句话……发送后会出现在 DSH 原生聊天里。';
+      nativeChatInput.setAttribute('aria-label', '发送到 DSH 原生会话');
+      panel.appendChild(nativeChatInput);
+      const nativeChatActions = make('div', 'bf-actions');
+      const nativeChatSend = button('发送到 DSH 原生聊天', 'bf-primary');
+      nativeChatActions.appendChild(nativeChatSend);
+      panel.appendChild(nativeChatActions);
+      const nativeChatState = make(
+        'div',
+        'bf-muted',
+        '等待发送。请先在 DSH 原生聊天中发过一条消息，以便确定当前会话。',
+      );
+      panel.appendChild(nativeChatState);
+      const sendToNativeDsh = async (text, attachment) => {
+        const response = await fetch(BASE + '/bigfish/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text, ...(attachment ? { attachment } : {}) }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.message || 'DSH 原生会话未接受消息');
+        }
+        return result;
+      };
+      const nativeChatLog = make('div', 'bf-memory-card');
+      nativeChatLog.textContent = '正在同步当前 DSH 会话…';
+      panel.appendChild(nativeChatLog);
+      let nativeChatCursor = 0;
+      const refreshNativeChat = async () => {
+        try {
+          const response = await fetch(BASE + '/bigfish/events?after=' + nativeChatCursor, { cache: 'no-store' });
+          const payload = await response.json();
+          if (!response.ok || payload.ok !== true) throw new Error(payload.message || '会话同步失败');
+          for (const event of payload.events || []) {
+            nativeChatCursor = Math.max(nativeChatCursor, Number(event.id) || 0);
+            const line = make('p', 'bf-muted');
+            line.textContent = (event.role === 'assistant' ? '大肥鱼 / DSH：' : '你：') + event.text;
+            nativeChatLog.appendChild(line);
+          }
+          if (nativeChatLog.childElementCount > 40) {
+            while (nativeChatLog.childElementCount > 40) nativeChatLog.firstElementChild.remove();
+          }
+          if (!nativeChatLog.childElementCount) nativeChatLog.textContent = '等待当前 DSH 会话的新消息…';
+        } catch (error) {
+          nativeChatState.textContent = '同步 DSH 消息失败：' + String((error && error.message) || error);
+        }
+      };
+      void refreshNativeChat();
+      this.bigFishNativeChatTimer = setInterval(() => void refreshNativeChat(), 1500);
+      nativeChatSend.addEventListener('click', async () => {
+        const text = nativeChatInput.value.trim();
+        if (!text) {
+          nativeChatState.textContent = '先输入要发送的内容。';
+          return;
+        }
+        nativeChatSend.disabled = true;
+        nativeChatState.textContent = '正在发送到 DSH 原生会话…';
+        try {
+          const result = await sendToNativeDsh(text);
+          nativeChatInput.value = '';
+          nativeChatState.textContent = '已进入 DSH 原生会话。消息 ID：' + result.messageId;
+        } catch (error) {
+          nativeChatState.textContent = '发送失败：' + String((error && error.message) || error);
+        } finally {
+          nativeChatSend.disabled = false;
+        }
+      });
+
+      panel.appendChild(make('div', 'bf-section', '持续学习 · API 对话 + 本地长期记忆'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '把新资料交给当前 DSH 原生对话模型学习，沿用当前会话、模型、API 配置和工具；资料会分段保存到本机神经记忆文件，插件重启后仍保留。不会另开 API 或另建聊天服务。',
+        ),
+      );
+      const learningTopic = make('input');
+      learningTopic.placeholder = '学习主题（例如：生物学、编程、世界历史）';
+      learningTopic.value = 'general';
+      panel.appendChild(learningTopic);
+      const learningContent = make('textarea');
+      learningContent.placeholder = '粘贴要学习的新知识、笔记或资料（单次最多 8000 字）…';
+      learningContent.maxLength = 8000;
+      panel.appendChild(learningContent);
+      const learningActions = make('div', 'bf-actions');
+      const learnAndRemember = button('调用当前 DSH API 学习并保存记忆', 'bf-primary');
+      learningActions.appendChild(learnAndRemember);
+      panel.appendChild(learningActions);
+      const learningState = make('div', 'bf-muted', '等待学习内容。每次成功学习都会增加本地长期记忆。');
+      panel.appendChild(learningState);
+      learnAndRemember.addEventListener('click', async () => {
+        const content = learningContent.value.trim();
+        const topicId = learningTopic.value.trim() || 'general';
+        if (!content) {
+          learningState.textContent = '请先粘贴要学习的内容。';
+          return;
+        }
+        learnAndRemember.disabled = true;
+        learningState.textContent = '正在通过当前 DSH 原生对话/API 学习，并写入本地记忆…';
+        try {
+          const response = await fetch(BASE + '/bigfish/learn', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ topicId, content }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok !== true) throw new Error(payload.message || '学习请求失败');
+          learningContent.value = '';
+          learningState.textContent =
+            '学习任务已发送到当前 DSH 会话；' + payload.savedMemories + ' 段资料已保存到本机长期记忆。';
+          await refreshMemory();
+        } catch (error) {
+          learningState.textContent = '学习或本地保存失败：' + String((error && error.message) || error);
+        } finally {
+          learnAndRemember.disabled = false;
+        }
+      });
+
+      panel.appendChild(make('div', 'bf-section', '无人值守技能进化 · 自动联网研究'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '开启后，大肥鱼会通过当前 DSH 原生 Agent 和已配置的公开网页搜索/浏览工具，每 15 分钟研究一个新技能或知识主题；每天最多 24 次。研究摘要与来源保存在本机神经记忆库，作为待审核记忆，不会下载或执行网页代码。',
+        ),
+      );
+      const skillControlConfirmLabel = make('label', 'bf-muted');
+      const skillControlConfirm = make('input');
+      skillControlConfirm.type = 'checkbox';
+      skillControlConfirmLabel.append(
+        skillControlConfirm,
+        document.createTextNode(' 我已在 DSH 电脑客户端打开电脑控制能力，并确认当前原生对话会话正在运行。'),
+      );
+      panel.appendChild(skillControlConfirmLabel);
+      const skillLearningActions = make('div', 'bf-actions');
+      const startSkillLearning = button('开启无人值守学习', 'bf-primary');
+      const stopSkillLearning = button('停止学习', 'bf-danger');
+      stopSkillLearning.disabled = true;
+      skillLearningActions.append(startSkillLearning, stopSkillLearning);
+      panel.appendChild(skillLearningActions);
+      const skillLearningState = make('div', 'bf-muted', '无人值守学习已关闭。DSH 客户端与电脑控制确认后才可启动。');
+      panel.appendChild(skillLearningState);
+      let skillLearningHeartbeat = null;
+      const sendSkillLearningConsent = async (enabled) => {
+        const response = await fetch(BASE + '/skill-learning-consent', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ enabled, computerControlConfirmed: enabled && skillControlConfirm.checked }),
+        });
+        const payload = await response.json();
+        if (!response.ok || payload.ok !== true) throw new Error(payload.message || '无人值守学习授权失败');
+        return payload.state;
+      };
+      const stopAutonomousSkillLearning = async (notifyHost = true) => {
+        if (skillLearningHeartbeat) clearInterval(skillLearningHeartbeat);
+        skillLearningHeartbeat = null;
+        if (notifyHost) {
+          try {
+            await sendSkillLearningConsent(false);
+          } catch (_) {}
+        }
+        startSkillLearning.disabled = !skillControlConfirm.checked;
+        stopSkillLearning.disabled = true;
+        skillLearningState.textContent = '无人值守学习已停止；本机已保存的学习记忆不会删除。';
+      };
+      skillControlConfirm.addEventListener('change', () => {
+        if (!skillControlConfirm.checked && skillLearningHeartbeat) {
+          void stopAutonomousSkillLearning(true);
+          return;
+        }
+        startSkillLearning.disabled = !skillControlConfirm.checked || Boolean(skillLearningHeartbeat);
+      });
+      startSkillLearning.disabled = true;
+      startSkillLearning.addEventListener('click', async () => {
+        if (!skillControlConfirm.checked) {
+          skillLearningState.textContent = '请先确认 DSH 电脑客户端和电脑控制能力已开启。';
+          return;
+        }
+        startSkillLearning.disabled = true;
+        skillLearningState.textContent = '正在连接当前 DSH 会话并申请无人值守学习租约…';
+        try {
+          const state = await sendSkillLearningConsent(true);
+          skillLearningState.textContent =
+            '已启动：当前 DSH Agent 负责公开网页搜索与研究；每 15 分钟一项，每日最多 24 项。已保存 ' +
+            state.learnedToday +
+            ' 项已提交的研究任务。';
+          stopSkillLearning.disabled = false;
+          skillLearningHeartbeat = setInterval(async () => {
+            try {
+              const renewed = await sendSkillLearningConsent(true);
+              skillLearningState.textContent =
+                '无人值守学习运行中 · 今日已提交 ' + renewed.learnedToday + ' 项 · 记忆保存在本机。';
+            } catch (error) {
+              await stopAutonomousSkillLearning(false);
+              skillLearningState.textContent =
+                'DSH 会话或授权已失效，自动停止：' + String((error && error.message) || error);
+            }
+          }, 10_000);
+        } catch (error) {
+          startSkillLearning.disabled = !skillControlConfirm.checked;
+          skillLearningState.textContent = '启动失败：' + String((error && error.message) || error);
+        }
+      });
+      stopSkillLearning.addEventListener('click', () => void stopAutonomousSkillLearning(true));
+
       const capabilityButtons = new Map();
       let inputLeaseActive = false;
       for (const item of CAPABILITIES) {
@@ -173,7 +388,6 @@
           control.addEventListener('click', async () => {
             try {
               if (item.name === 'screenObservation' && control.getAttribute('aria-pressed') === 'true') {
-                stopVisionAnalysis();
                 try {
                   await window.petBridge.stopGameObserver();
                 } catch (_) {}
@@ -200,8 +414,11 @@
       panel.appendChild(make('div', 'bf-section', '视觉神经 · 画面理解'));
       const screenActions = make('div', 'bf-actions');
       const captureButton = button('分析当前屏幕', 'bf-primary');
-      const refreshWindows = button('刷新桌面 / 窗口来源');
-      screenActions.append(captureButton, refreshWindows);
+      const refreshWindows = button('刷新窗口 / 桌面');
+      const liveVisionStart = button('开始持续 AI 识别', 'bf-primary');
+      const liveVisionStop = button('停止持续识别', 'bf-danger');
+      liveVisionStop.disabled = true;
+      screenActions.append(captureButton, refreshWindows, liveVisionStart, liveVisionStop);
       panel.appendChild(screenActions);
       const gameSelect = make('select');
       gameSelect.setAttribute('aria-label', '选择要观察的游戏窗口');
@@ -210,66 +427,88 @@
       const gameActions = make('div', 'bf-actions');
       const startGame = button('开始观察');
       const stopGame = button('停止观察');
-      const analyzeGame = button('让 AI 分析当前画面', 'bf-primary');
+      const analyzeGame = button('让 AI 分析游戏画面', 'bf-primary');
       gameActions.append(startGame, stopGame, analyzeGame);
       panel.appendChild(gameActions);
       const preview = make('img', 'bf-preview');
       preview.alt = '最近一帧游戏画面预览';
       preview.hidden = true;
       panel.appendChild(preview);
-      const gameState = make('div', 'bf-muted', '桌面观察尚未启动。');
+      const gameState = make(
+        'div',
+        'bf-muted',
+        '尚未启动实时识别。支持游戏窗口、浏览器、流媒体和桌面；仅分析你选择的来源。',
+      );
       panel.appendChild(gameState);
       const visionOutput = make('div', 'bf-memory-card', 'AI 视觉分析结果将在这里显示。');
       visionOutput.setAttribute('aria-live', 'polite');
       panel.appendChild(visionOutput);
-      let visionTimer = null;
       let visionInFlight = false;
       let visionAbort = null;
-      let lastVisionFrameAt = 0;
-      const stopVisionAnalysis = () => {
-        if (visionTimer !== null) clearInterval(visionTimer);
-        visionTimer = null;
-        if (visionAbort) visionAbort.abort();
-        visionAbort = null;
-        visionInFlight = false;
-      };
       const analyzeVisionFrame = async (frame, source = 'live') => {
         if (!frame || typeof frame.dataUrl !== 'string' || visionInFlight) return;
         const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
-        if (!match) { visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。'; return; }
+        if (!match) {
+          visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。';
+          return;
+        }
         visionInFlight = true;
         visionAbort = new AbortController();
         const capturedAt = Number(frame.capturedAt) || Date.now();
-        lastVisionFrameAt = capturedAt;
         gameState.textContent = '画面已采集，正在通过 DSH 当前 API 请求视觉分析…';
         try {
-          const response = await fetch(BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, signal: visionAbort.signal,
-            body: JSON.stringify({
-              text: '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' + source + '。',
-              attachment: { mediaType: match[1], data: match[2] },
-            }),
-          });
+          const response = await fetch(
+            BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop',
+            {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              signal: visionAbort.signal,
+              body: JSON.stringify({
+                text:
+                  '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' +
+                  source +
+                  '。',
+                attachment: { mediaType: match[1], data: match[2] },
+              }),
+            },
+          );
           const payload = await response.json();
-          if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.reason || ('DSH API HTTP ' + response.status));
+          if (!response.ok || payload.ok === false)
+            throw new Error(payload.message || payload.reason || 'DSH API HTTP ' + response.status);
           const resultText = typeof payload.text === 'string' ? payload.text : '';
           if (!resultText) throw new Error('DSH API 已响应但没有视觉分析文本；请检查当前模型是否支持图片输入。');
           visionOutput.textContent = resultText;
           gameState.textContent = 'AI 已分析画面 · ' + new Date(capturedAt).toLocaleTimeString() + ' · DSH API 正常';
           const learningEnabled = capabilityButtons.get('backgroundLearning')?.getAttribute('aria-pressed') === 'true';
           const now = Date.now();
-          if (learningEnabled && now - (this.bigFishLastLearningAt || 0) >= 60_000 && resultText !== this.bigFishLastLearningSummary) {
+          if (
+            learningEnabled &&
+            now - (this.bigFishLastLearningAt || 0) >= 60_000 &&
+            resultText !== this.bigFishLastLearningSummary
+          ) {
             const learningResponse = await fetch(BASE + '/neural-memory/candidates', {
-              method: 'POST', headers: { 'content-type': 'application/json' },
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
               body: JSON.stringify({
                 id: 'vision-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-                sessionId: 'desktop-vision-' + now.toString(36), topicId: 'desktop-observation', now,
-                evidence: [{ modality: 'text', sourceId: 'bigfish-live-vision', observedAt: capturedAt,
-                  modelId: 'dsh-active-model', confidence: 0.65, summary: resultText }],
+                sessionId: 'desktop-vision-' + now.toString(36),
+                topicId: 'desktop-observation',
+                now,
+                evidence: [
+                  {
+                    modality: 'text',
+                    sourceId: 'bigfish-live-vision',
+                    observedAt: capturedAt,
+                    modelId: 'dsh-active-model',
+                    confidence: 0.65,
+                    summary: resultText,
+                  },
+                ],
               }),
             });
             const learningPayload = await learningResponse.json();
-            if (!learningResponse.ok || learningPayload.ok === false) throw new Error(learningPayload.message || '视觉学习候选保存失败');
+            if (!learningResponse.ok || learningPayload.ok === false)
+              throw new Error(learningPayload.message || '视觉学习候选保存失败');
             this.bigFishLastLearningAt = now;
             this.bigFishLastLearningSummary = resultText;
             gameState.textContent += ' · 已加入待审核学习记忆';
@@ -279,18 +518,60 @@
           const message = String((error && error.message) || error);
           visionOutput.textContent = '视觉分析失败：' + message;
           gameState.textContent = /image|vision|图片|图像|视觉|unsupported|不支持/i.test(message)
-            ? '当前 DSH API / 模型可能不支持图片输入：' + message : 'DSH API 请求失败：' + message;
-        } finally { visionInFlight = false; visionAbort = null; }
+            ? '当前 DSH API / 模型可能不支持图片输入：' + message
+            : 'DSH API 请求失败：' + message;
+        } finally {
+          visionInFlight = false;
+          visionAbort = null;
+        }
       };
-      const startVisionAnalysis = () => {
-        stopVisionAnalysis();
-        visionOutput.textContent = '实时视觉分析已启动，正在等待第一帧…';
-        visionTimer = setInterval(() => {
-          const frame = this.bigFishLastFrame;
-          if (!frame || visionInFlight || Number(frame.capturedAt) <= lastVisionFrameAt) return;
-          void analyzeVisionFrame(frame, '实时桌面观察');
-        }, 3500);
+      let liveVisionBusy = false;
+      const stopLiveVision = () => {
+        if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
+        this.bigFishLiveVisionTimer = undefined;
+        if (visionAbort) visionAbort.abort();
+        visionAbort = null;
+        visionInFlight = false;
+        liveVisionStart.disabled = false;
+        liveVisionStop.disabled = true;
       };
+      liveVisionStop.addEventListener('click', () => {
+        stopLiveVision();
+        gameState.textContent = '已停止持续视觉识别。';
+      });
+      liveVisionStart.addEventListener('click', async () => {
+        if (capabilityButtons.get('screenObservation')?.getAttribute('aria-pressed') !== 'true') {
+          gameState.textContent = '请先开启视觉观察权限。';
+          return;
+        }
+        if (!gameSelect.value) {
+          gameState.textContent = '请先刷新并选择游戏窗口、浏览器窗口或桌面屏幕。';
+          return;
+        }
+        try {
+          await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 1000 });
+          stopLiveVision();
+          liveVisionStart.disabled = true;
+          liveVisionStop.disabled = false;
+          gameState.textContent =
+            '持续识别已启动：每 5 秒将最新画面和分析指令送入当前 DSH 原生聊天；停止按钮可随时终止。';
+          this.bigFishLiveVisionTimer = setInterval(async () => {
+            if (liveVisionBusy || !this.bigFishLastFrame?.dataUrl) return;
+            liveVisionBusy = true;
+            try {
+              await analyzeVisionFrame(this.bigFishLastFrame, '实时桌面观察');
+              gameState.textContent = '持续分析中 · 最近一帧已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
+            } catch (error) {
+              gameState.textContent = '实时画面发送失败：' + String((error && error.message) || error);
+            } finally {
+              liveVisionBusy = false;
+            }
+          }, 5000);
+        } catch (error) {
+          stopLiveVision();
+          gameState.textContent = '无法启动持续识别：' + String((error && error.message) || error);
+        }
+      });
 
       panel.appendChild(make('div', 'bf-section', '行动神经 · Windows 键鼠控制'));
       panel.appendChild(
@@ -396,7 +677,12 @@
       const audioActions = make('div', 'bf-actions');
       const refreshAudioSources = button('刷新音频源');
       const captureAudio = button('识别 5 秒系统声音', 'bf-primary');
-      audioActions.append(refreshAudioSources, captureAudio);
+      const liveAudioStart = button('开始持续听觉识别', 'bf-primary');
+      const liveAudioStop = button('停止持续听觉', 'bf-danger');
+      refreshAudioSources.disabled = true;
+      captureAudio.disabled = true;
+      liveAudioStop.disabled = true;
+      audioActions.append(refreshAudioSources, captureAudio, liveAudioStart, liveAudioStop);
       panel.appendChild(audioActions);
       const audioSourceSelect = make('select');
       audioSourceSelect.setAttribute('aria-label', '选择系统音频来源');
@@ -408,8 +694,82 @@
       panel.appendChild(audioTranscript);
       const copyAudioTranscript = button('复制识别文字');
       panel.appendChild(copyAudioTranscript);
-      const audioState = make('div', 'bf-muted', '系统声音尚未采集。');
+      const audioState = make('div', 'bf-muted', '系统声音尚未采集。持续识别仅处理你选择的音频源。');
       panel.appendChild(audioState);
+      let liveAudioBusy = false;
+      const stopLiveAudio = () => {
+        if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
+        this.bigFishLiveAudioTimer = undefined;
+        liveAudioStart.disabled = false;
+        liveAudioStop.disabled = true;
+      };
+      liveAudioStop.addEventListener('click', () => {
+        stopLiveAudio();
+        audioState.textContent = '已停止持续听觉识别。';
+      });
+      liveAudioStart.addEventListener('click', () => {
+        if (capabilityButtons.get('systemAudio')?.getAttribute('aria-pressed') !== 'true') {
+          audioState.textContent = '请先开启系统声音权限。';
+          return;
+        }
+        if (!audioSourceSelect.value) {
+          audioState.textContent = '请先刷新并选择要识别的系统音频源。';
+          return;
+        }
+        stopLiveAudio();
+        liveAudioStart.disabled = true;
+        liveAudioStop.disabled = false;
+        audioState.textContent = '持续听觉已启动：每 7 秒采集一个 5 秒片段，识别后送入当前 DSH 原生聊天。';
+        const analyzeAudioChunk = async () => {
+          if (liveAudioBusy || !audioSourceSelect.value) return;
+          liveAudioBusy = true;
+          try {
+            const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+            if (transcript.trim()) {
+              audioTranscript.value = transcript;
+              await sendToNativeDsh(
+                '【大肥鱼实时听觉识别】以下是刚刚采集的系统音频转写。请判断它更像语音、对话、音乐歌词还是其他声音线索；若是音乐，分析可辨识的风格、节奏、乐器与歌词线索，明确不确定性；若是语音，提炼重点并回答。请将结果整理成可读答案。\n\n识别文字：\n' +
+                  transcript,
+              );
+              audioState.textContent =
+                '持续听觉分析中 · 最近片段已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
+            } else {
+              audioState.textContent = '最近片段没有识别到清晰语音/歌词，继续监听所选来源。';
+            }
+          } catch (error) {
+            audioState.textContent = '持续听觉识别失败：' + String((error && error.message) || error);
+          } finally {
+            liveAudioBusy = false;
+          }
+        };
+        void analyzeAudioChunk();
+        this.bigFishLiveAudioTimer = setInterval(() => void analyzeAudioChunk(), 7000);
+      });
+
+      panel.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
+      panel.appendChild(
+        make(
+          'p',
+          'bf-muted',
+          '先复用已配置的 DSH 语音识别提取短片段中的人声/歌词线索，再交给当前模型分析。此步骤不是曲库指纹识别；完整歌曲匹配需配置授权的音乐识别服务。',
+        ),
+      );
+      const musicTranscript = make('textarea');
+      musicTranscript.placeholder = '采集后显示识别到的人声或歌词片段；嘈杂伴奏可能影响识别。';
+      musicTranscript.readOnly = true;
+      panel.appendChild(musicTranscript);
+      const musicActions = make('div', 'bf-actions');
+      const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
+      identifyMusicClues.disabled = true;
+      const composeSong = button('准备原创歌曲创作提示');
+      musicActions.append(identifyMusicClues, composeSong);
+      panel.appendChild(musicActions);
+      const musicState = make(
+        'div',
+        'bf-muted',
+        '歌曲指纹识别与真正的 AI 歌声生成服务尚未配置；不会把 TTS 朗读伪装成唱歌。',
+      );
+      panel.appendChild(musicState);
 
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
       const memoryTopic = make('input');
@@ -444,7 +804,7 @@
         make(
           'p',
           'bf-muted',
-          '后台学习开启后，视觉分析摘要会经过频率限制写入待审核记忆；不会保存原始截图，也不会自动验证候选记忆。',
+          '后台学习只处理已提交的结构化游戏事件，不采集屏幕/麦克风、不调用云模型，也不会自动验证候选记忆。键鼠行动仍未接入。',
         ),
       );
 
@@ -554,6 +914,12 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        if (state.capabilities.screenObservation !== true) {
+          stopLiveVision();
+          void window.petBridge.stopGameObserver().catch(() => {});
+        }
+        if (state.capabilities.systemAudio !== true) stopLiveAudio();
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
           audioState.textContent = '系统声音权限已撤销，采集已停止。';
@@ -563,7 +929,8 @@
         }
       };
 
-      this.bigFishStopVisionAnalysis = stopVisionAnalysis;
+      this.bigFishStopLiveVision = stopLiveVision;
+      this.bigFishStopLiveAudio = stopLiveAudio;
       this.bigFishUpdateStatus = updateStatus;
       this.bigFishStatusUnsubscribe = window.petBridge.onBigFishStatus(updateStatus);
       this.bigFishFrameUnsubscribe = window.petBridge.onGameFrame((frame) => {
@@ -580,12 +947,18 @@
 
       close.addEventListener('click', () => this.closeBigFishPanel());
       captureButton.addEventListener('click', async () => {
+        captureButton.disabled = true;
+        gameState.textContent = '正在截取桌面，并把截图与说明作为同一条消息发送到 DSH 原生聊天…';
         try {
-          const encoded = await this.captureEncoded();
-          const dataUrl = encoded.previewUrl || ('data:' + encoded.mediaType + ';base64,' + encoded.base64);
-          await analyzeVisionFrame({ dataUrl, width: encoded.width, height: encoded.height, capturedAt: Date.now() }, '单次桌面截图');
+          const frame = await window.petBridge.captureScreen();
+          if (!frame || !frame.data) throw new Error('没有取得桌面截图');
+          const dataUrl = 'data:' + frame.mediaType + ';base64,' + frame.data;
+          await analyzeVisionFrame({ dataUrl, capturedAt: Date.now() }, '单次桌面截图');
+          gameState.textContent = '截图已送入 DSH 当前视觉分析 API。';
         } catch (error) {
-          gameState.textContent = '截图或视觉分析失败：' + String((error && error.message) || error);
+          gameState.textContent = '截图发送失败：' + String((error && error.message) || error);
+        } finally {
+          captureButton.disabled = false;
         }
       });
       refreshWindows.addEventListener('click', async () => {
@@ -594,11 +967,11 @@
           gameSelect.replaceChildren(makeOption('选择游戏窗口 / 桌面屏幕…', ''));
           for (const item of windows) {
             if (!item.thumbnailAvailable) continue;
-            const sourceLabel = item.kind === 'screen' ? '整个桌面 · ' : '应用窗口 · ';
+            const sourceLabel = item.kind === 'screen' ? '桌面屏幕 · ' : '窗口 · ';
             gameSelect.appendChild(makeOption(sourceLabel + (item.name || item.id), item.id));
           }
           gameState.textContent = windows.length
-            ? '找到 ' + windows.length + ' 个可观察来源（桌面、游戏、浏览器及其他应用窗口）。请选择一个。'
+            ? '找到 ' + windows.length + ' 个可观察来源（游戏窗口、浏览器窗口或桌面屏幕）。请选择一个。'
             : '没有找到可观察窗口或桌面屏幕来源。';
         } catch (error) {
           gameState.textContent = '无法读取窗口列表：' + String((error && error.message) || error);
@@ -606,34 +979,129 @@
       });
       startGame.addEventListener('click', async () => {
         if (!gameSelect.value) {
-          gameState.textContent = '请先刷新并选择桌面屏幕或应用窗口。';
+          gameState.textContent = '请先选择一个游戏窗口。';
           return;
         }
         try {
-          const state = await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 750 });
-          if (state.state !== 'running') throw new Error('桌面观察未进入 running 状态');
-          startVisionAnalysis();
-          gameState.textContent = '桌面观察已启动 · ' + (gameSelect.selectedOptions[0]?.textContent || '') + ' · 正在连接 DSH API';
+          const state = await window.petBridge.startGameObserver({ sourceId: gameSelect.value, interval: 500 });
+          gameState.textContent =
+            '游戏观察：' + state.state + ' · ' + (gameSelect.selectedOptions[0]?.textContent || '');
         } catch (error) {
           gameState.textContent = '启动失败：' + String((error && error.message) || error);
         }
       });
       stopGame.addEventListener('click', async () => {
         try {
-          stopVisionAnalysis();
           const state = await window.petBridge.stopGameObserver();
-          gameState.textContent = '桌面观察：' + state.state + ' · AI 分析已停止';
+          gameState.textContent = '游戏观察：' + state.state;
         } catch (error) {
           gameState.textContent = '停止失败：' + String((error && error.message) || error);
         }
       });
       analyzeGame.addEventListener('click', () => {
         const frame = this.bigFishLastFrame;
-        if (!frame) { gameState.textContent = '尚未收到画面，请先启动桌面观察。'; return; }
+        if (!frame || typeof frame.dataUrl !== 'string') return;
         void analyzeVisionFrame(frame, '用户手动分析');
       });
       startMic.addEventListener('click', () => void this.startHearChat());
       stopMic.addEventListener('click', () => this.stopHearChat());
+
+      const refreshSystemAudioSources = async () => {
+        try {
+          const sources = await window.petBridge.listBigFishAudioSources();
+          audioSourceSelect.replaceChildren(makeOption('选择显示器音频源…', ''));
+          for (const source of sources) {
+            audioSourceSelect.appendChild(makeOption(source.name || source.id, source.id));
+          }
+          audioState.textContent = sources.length
+            ? '找到 ' + sources.length + ' 个显示器音频源。选择一个后可手动采集 5 秒。'
+            : '没有找到可用显示器音频源。';
+        } catch (error) {
+          audioState.textContent = '刷新音频源失败：' + String((error && error.message) || error);
+        }
+        captureAudio.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !audioSourceSelect.value;
+      };
+      refreshAudioSources.addEventListener('click', () => void refreshSystemAudioSources());
+      audioSourceSelect.addEventListener('change', () => {
+        captureAudio.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !audioSourceSelect.value;
+      });
+      captureAudio.addEventListener('click', async () => {
+        if (!audioSourceSelect.value) {
+          audioState.textContent = '请先选择一个显示器音频源。';
+          return;
+        }
+        captureAudio.disabled = true;
+        audioState.textContent = '正在采集 5 秒系统声音并调用 DSH 语音识别…';
+        try {
+          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+          audioTranscript.value = transcript;
+          if (transcript.trim()) {
+            await sendToNativeDsh(
+              '这是我主动采集的 5 秒系统音频语音识别结果。请结合上下文理解内容并继续对话：\\n\\n' + transcript,
+            );
+            audioState.textContent = '识别完成，转写文本已送入 DSH 原生会话；原始音频没有写入长期记忆。';
+          } else {
+            audioState.textContent = '识别完成，但没有检测到清晰语音。';
+          }
+        } catch (error) {
+          audioState.textContent = '系统声音识别失败：' + String((error && error.message) || error);
+        } finally {
+          captureAudio.disabled = !audioSourceSelect.value;
+          identifyMusicClues.disabled = !audioSourceSelect.value;
+        }
+      });
+      copyAudioTranscript.addEventListener('click', async () => {
+        if (!audioTranscript.value.trim()) {
+          audioState.textContent = '当前没有可复制的识别文字。';
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(audioTranscript.value);
+          audioState.textContent = '识别文字已复制。';
+        } catch (error) {
+          audioState.textContent = '复制失败：' + String((error && error.message) || error);
+        }
+      });
+
+      identifyMusicClues.addEventListener('click', async () => {
+        if (!audioSourceSelect.value) {
+          musicState.textContent = '请先在“系统听觉”区域刷新并选择一个音频源。';
+          return;
+        }
+        identifyMusicClues.disabled = true;
+        musicState.textContent = '正在采集 5 秒音频并调用已配置的 DSH 语音识别服务…';
+        try {
+          const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
+          musicTranscript.value = transcript;
+          if (!transcript.trim()) {
+            musicState.textContent = '没有识别到清晰人声或歌词；可换一段更清楚的片段再试。';
+            return;
+          }
+          const prompt =
+            '请根据以下从我主动采集的音乐片段中识别出的文字线索，分析可能的歌曲主题、语言、关键词与风格。' +
+            '如果证据不足，请明确说明无法确认歌名或歌手，不要猜测。\\n\\n识别文本：\\n' +
+            transcript;
+          await sendToNativeDsh(prompt);
+          musicState.textContent = '歌词线索已送入 DSH 原生会话，由当前模型分析；仅凭转写文本不能保证确认歌名或歌手。';
+        } catch (error) {
+          musicState.textContent = '音乐片段处理失败：' + String((error && error.message) || error);
+        } finally {
+          identifyMusicClues.disabled = false;
+        }
+      });
+      composeSong.addEventListener('click', async () => {
+        const prompt =
+          '请为我和大肥鱼创作一首完全原创的歌曲。请输出：歌曲名、主题、完整原创歌词、主歌/副歌结构、速度(BPM)、调性建议、和弦进行、旋律音高/节奏草案，以及适合温暖可爱桌面宠物形象的演唱情绪。不要引用或改写现有歌曲歌词，也不要模仿真实歌手的声音。';
+        try {
+          await sendToNativeDsh(prompt);
+          musicState.textContent =
+            '原创歌曲创作任务已送入 DSH 原生会话。当前模型可生成歌词、结构、和弦与旋律草案；生成真实演唱音频仍需音乐生成服务。';
+        } catch (error) {
+          musicState.textContent = '歌曲创作任务发送失败：' + String((error && error.message) || error);
+        }
+      });
       const refreshMemory = async () => {
         try {
           const response = await fetch(BASE + '/neural-memory?includeCandidates=true', { cache: 'no-store' });
@@ -741,7 +1209,7 @@
       void refreshMemory();
 
       stopAll.addEventListener('click', async () => {
-        stopVisionAnalysis();
+        await stopAutonomousSkillLearning(true);
         try {
           try {
             await window.petBridge.stopGameObserver();
@@ -864,9 +1332,14 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
-      this.bigFishStopVisionAnalysis?.();
-      this.bigFishStopVisionAnalysis = null;
-      void window.petBridge?.stopGameObserver?.().catch(() => {});
+      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      this.bigFishStopLiveVision?.();
+      this.bigFishStopLiveAudio?.();
+      if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
+      if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
+      this.bigFishLiveVisionTimer = undefined;
+      this.bigFishLiveAudioTimer = undefined;
+      this.bigFishNativeChatTimer = null;
       this.stopBigFishAudioCapture();
       void window.petBridge?.stopBigFishInput?.().catch(() => {});
       this.bigFishPanel.remove();

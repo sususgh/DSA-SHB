@@ -26,6 +26,7 @@ import type { TodoStore } from '../todo/store.ts';
 import type { GameLearningStore } from '../game-agent/game-learning.ts';
 import type { NeuralMemoryStore } from '../game-agent/neural-memory-store.ts';
 import type { GameEventLearningWorker } from '../game-agent/learning-worker.ts';
+import type { AutonomousSkillLearningWorker } from '../game-agent/autonomous-skill-learning.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
@@ -90,6 +91,8 @@ export interface PetRouteDeps {
   readonly neuralMemory: NeuralMemoryStore;
   /** Consent-leased local worker that turns structured game telemetry into untrusted memory candidates. */
   readonly learningWorker: GameEventLearningWorker;
+  /** Consent-leased autonomous research worker using the active DSH Agent and local memory. */
+  readonly skillLearning: AutonomousSkillLearningWorker;
   /** 工作状态联动快照。 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入用的固定会话 id。 */
@@ -160,6 +163,15 @@ export interface PetRouteDeps {
   readonly memoryPath: string;
   /** 单次对话保留的轮数。 */
   readonly memoryRounds: (conf: Record<string, unknown>) => number;
+  /** 将大肥鱼文本送入当前 DSH 原生 Agent 会话；不创建独立聊天历史。 */
+  readonly sendToActiveSession: (
+    text: string,
+    image?: PetImageRef,
+  ) => Promise<{ ok: true; sessionId: string; messageId: string } | { ok: false; message: string }>;
+  /** 读取当前 DSH 会话中已提交的用户/助手文本事件，按本地游标增量返回。 */
+  readonly getBigFishEvents: (
+    after: number,
+  ) => Array<{ id: number; role: 'user' | 'assistant'; text: string; time: number }>;
   /** 与本机宠物对话；image 缺省 = 纯文本，数据路径与加入图片前一致。 */
   readonly chatWithPet: (petId: string, text: string, image?: PetImageRef) => Promise<GeneratedReply>;
   /** 视觉分析专用调用：复用 DSH 当前模型/API，不读写普通聊天历史。 */

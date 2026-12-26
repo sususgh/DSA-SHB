@@ -110,10 +110,7 @@ for (const stream of [child.stdout, child.stderr]) {
   });
 }
 child.on('exit', (code) => {
-  if (
-    code !== 0 &&
-    /previously staged version|E409|EPUBLISHCONFLICT/i.test(publishOutput)
-  ) {
+  if (code !== 0 && /previously staged version|E409|EPUBLISHCONFLICT/i.test(publishOutput)) {
     console.log('[publish] This version is already submitted to npm processing; continue with registry verification.');
     process.exit(0);
   }
