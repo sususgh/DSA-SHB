@@ -1,6 +1,6 @@
 {
   "name": "@sususgh/shb",
-  "version": "0.4.22",
+  "version": "0.4.23",
   "description": "SHB — BigFish DSH plugin: an interactive desktop pet for DeepSeek Harness, maintained independently by sususgh.",
   "icon": "assets/logo.png",
   "keywords": [
