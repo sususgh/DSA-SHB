@@ -193,6 +193,8 @@ export interface PetRouteDeps {
   readonly voice: VoiceService;
   /** 语音识别服务（音频转文字；宿主没启用语音输入时由它自己回 unsupported）。 */
   readonly speech: HearService;
+  /** Music fingerprint recognition; credentials stay in the host process. */
+  readonly recognizeMusic?: (audio: Uint8Array, signal?: AbortSignal) => Promise<import('../music/recognition.ts').MusicRecognitionResult>;
   /** 长期记忆实现目录（配置项 `memoryProvider` 的取值来源）。 */
   readonly memory: { list: () => MemoryCatalog };
   /** 余额服务商目录（配置项 `balanceProvider` 的取值来源）。 */
