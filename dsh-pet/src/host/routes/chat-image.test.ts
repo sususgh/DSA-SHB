@@ -20,10 +20,12 @@ const PNG_BASE64 = PNG_BYTES.toString('base64');
 
 /** 一次 chatWithPet 调用（用来断言路由把什么透传下去了） */
 type ChatCall = { petId: string; text: string; image?: PetImageRef };
+type VisionCall = { petId: string; text: string; image: PetImageRef };
 
 /** 造最小路由依赖；只有 chat 分支用到的成员是真的，其余按接口形状占位。 */
-function makeDeps(sink?: PetImageSink): { deps: PetRouteDeps; calls: ChatCall[] } {
+function makeDeps(sink?: PetImageSink): { deps: PetRouteDeps; calls: ChatCall[]; visionCalls: VisionCall[] } {
   const calls: ChatCall[] = [];
+  const visionCalls: VisionCall[] = [];
   const deps = {
     configPaths: {},
     log: { error: () => {}, info: () => {}, warn: () => {}, debug: () => {} },
@@ -36,8 +38,12 @@ function makeDeps(sink?: PetImageSink): { deps: PetRouteDeps; calls: ChatCall[] 
       calls.push({ petId, text, image });
       return { ok: true as const, text: '嗯' };
     },
+    analyzeVisionImage: async (petId: string, text: string, image: PetImageRef) => {
+      visionCalls.push({ petId, text, image });
+      return { ok: true as const, text: '识别到桌面窗口' };
+    },
   } as unknown as PetRouteDeps;
-  return { deps, calls };
+  return { deps, calls, visionCalls };
 }
 
 /** 造附件服务桩；`saved` 记录实际交进来的字节，`overrides` 用来构造超限/抛错分支。 */
@@ -68,6 +74,16 @@ function postChat(body: unknown): RouteInput {
   return {
     url: new URL('http://127.0.0.1/dsh-pet-7340/chat?pet=main&surface=web'),
     rest: 'chat',
+    method: 'POST',
+    body: JSON.stringify(body),
+  };
+}
+
+/** 一次 POST /vision/analyze；与聊天接口分离，必须显式指定桌面 surface。 */
+function postVision(body: unknown): RouteInput {
+  return {
+    url: new URL('http://127.0.0.1/dsh-pet-7340/vision/analyze?pet=main&surface=desktop'),
+    rest: 'vision/analyze',
     method: 'POST',
     body: JSON.stringify(body),
   };
@@ -187,5 +203,31 @@ describe('POST /chat 的 attachment', () => {
     );
     assert.equal(body.reason, 'bad-request');
     assert.equal(calls.length, 0);
+  });
+});
+
+describe('POST /vision/analyze', () => {
+  test('合法图片调用专用视觉模型入口，不写入普通聊天历史', async () => {
+    const { sink } = makeSink();
+    const { deps, calls, visionCalls } = makeDeps(sink);
+    const body = jsonBody(await handleChatRoutes(deps, postVision({
+      text: '分析当前桌面',
+      attachment: { mediaType: 'image/png', data: PNG_BASE64 },
+    })));
+    assert.equal(body.ok, true);
+    assert.equal(body.text, '识别到桌面窗口');
+    assert.equal(calls.length, 0);
+    assert.equal(visionCalls.length, 1);
+    assert.equal(visionCalls[0]?.petId, 'main');
+    assert.equal(visionCalls[0]?.text, '分析当前桌面');
+    assert.match(String(visionCalls[0]?.image.attachmentId), /^sha256:/);
+  });
+
+  test('缺少图片时拒绝，不调用视觉模型', async () => {
+    const { deps, visionCalls } = makeDeps(makeSink().sink);
+    const body = jsonBody(await handleChatRoutes(deps, postVision({ text: '分析' })));
+    assert.equal(body.ok, false);
+    assert.equal(body.reason, 'bad-request');
+    assert.equal(visionCalls.length, 0);
   });
 });
