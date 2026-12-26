@@ -862,7 +862,7 @@
           });
           const payload = await response.json();
           if (!response.ok || payload.ok !== true) throw new Error(payload.message || '歌曲生成失败');
-          const binary = atob(payload.audioBase64);
+          const binary = window.atob(payload.audioBase64);
           const bytes = new Uint8Array(binary.length);
           for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
           const blob = new Blob([bytes], { type: payload.mediaType || 'audio/mpeg' });
