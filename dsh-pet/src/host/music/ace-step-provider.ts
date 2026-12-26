@@ -14,12 +14,6 @@ import type {
   BigFishSingingResult,
 } from './singing.ts';
 
-interface AceEnvelope<T> {
-  readonly data?: T;
-  readonly code?: number;
-  readonly error?: string | null;
-}
-
 interface AceTask {
   readonly task_id?: string;
   readonly status?: number;
