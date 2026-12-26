@@ -40,7 +40,8 @@ import { ensureEdgeProvider } from './voice/builtin-edge.ts';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
-import { recognizeMusicWithChromaprint } from './music/recognition.ts';\nimport { AceStepSingingProvider } from './music/ace-step-provider.ts';
+import { recognizeMusicWithChromaprint } from './music/recognition.ts';
+import { AceStepSingingProvider } from './music/ace-step-provider.ts';
 import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
 import { join } from 'node:path';
@@ -359,7 +360,15 @@ export function apply(ctx: any): void {
         return typeof provider === 'string' && provider ? provider : undefined;
       },
     }),
-    // ACE-Step is opt-in: no endpoint means no singing engine is exposed.\n    // API credentials remain in the host process and are never returned to the renderer.\n    singing: process.env.ACESTEP_API_URL?.trim()\n      ? new AceStepSingingProvider({\n          baseUrl: process.env.ACESTEP_API_URL.trim(),\n          apiKey: process.env.ACESTEP_API_KEY?.trim() || undefined,\n        })\n      : undefined,\n    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
+    // ACE-Step is opt-in: no endpoint means no singing engine is exposed.
+    // API credentials remain in the host process and are never returned to the renderer.
+    singing: process.env.ACESTEP_API_URL?.trim()
+      ? new AceStepSingingProvider({
+          baseUrl: process.env.ACESTEP_API_URL.trim(),
+          apiKey: process.env.ACESTEP_API_KEY?.trim() || undefined,
+        })
+      : undefined,
+    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
     // The API key is resolved only in the host process and never sent to the renderer.
     recognizeMusic: async (audio, signal) => {
       const configured = readAllConfig(configPaths).main?.acoustidApiKey;
