@@ -746,30 +746,55 @@
         }
       });
 
-      panel.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
-      panel.appendChild(
+      const musicToggleLabel = make('label', 'bf-muted');
+      const musicToggle = make('input');
+      musicToggle.type = 'checkbox';
+      musicToggle.checked = false;
+      musicToggleLabel.append(musicToggle, document.createTextNode(' 独立启用音乐神经（默认关闭，不影响普通语音聊天）'));
+      panel.appendChild(musicToggleLabel);
+      const musicModule = make('section', 'bf-music-module');
+      musicModule.hidden = true;
+      musicModule.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
+      musicModule.appendChild(
         make(
           'p',
           'bf-muted',
-          '先复用已配置的 DSH 语音识别提取短片段中的人声/歌词线索，再交给当前模型分析。此步骤不是曲库指纹识别；完整歌曲匹配需配置授权的音乐识别服务。',
+          '音乐模块独立运行。它只在你打开此开关后启用；系统听觉权限仍单独控制音频采集。',
         ),
       );
       const musicTranscript = make('textarea');
       musicTranscript.placeholder = '采集后显示识别到的人声或歌词片段；嘈杂伴奏可能影响识别。';
       musicTranscript.readOnly = true;
-      panel.appendChild(musicTranscript);
+      musicModule.appendChild(musicTranscript);
       const musicActions = make('div', 'bf-actions');
       const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
       identifyMusicClues.disabled = true;
       const composeSong = button('准备原创歌曲创作提示');
-      musicActions.append(identifyMusicClues, composeSong);
-      panel.appendChild(musicActions);
+      const liveSingingStart = button('现场演唱（歌声引擎未接入）', 'bf-primary');
+      liveSingingStart.disabled = true;
+      musicActions.append(identifyMusicClues, composeSong, liveSingingStart);
+      musicModule.appendChild(musicActions);
+      const liveSingingNote = make(
+        'p',
+        'bf-muted',
+        '现场演唱需要可输出独立音频片段的歌声合成服务，以及获得授权的大肥鱼声音参考。目前仓库尚未配置真实歌声服务，因此此按钮保持禁用，不会用 TTS 冒充演唱。',
+      );
+      musicModule.appendChild(liveSingingNote);
       const musicState = make(
         'div',
         'bf-muted',
-        '歌曲指纹识别与真正的 AI 歌声生成服务尚未配置；不会把 TTS 朗读伪装成唱歌。',
+        '音乐模块已关闭。开启后可使用当前已接通的歌词线索分析与原创歌曲提示；真实现场演唱仍等待歌声引擎接入。',
       );
-      panel.appendChild(musicState);
+      musicModule.appendChild(musicState);
+      panel.appendChild(musicModule);
+      musicToggle.addEventListener('change', () => {
+        musicModule.hidden = !musicToggle.checked;
+        identifyMusicClues.disabled = !musicToggle.checked || !audioSourceSelect.value;
+        composeSong.disabled = !musicToggle.checked;
+        musicState.textContent = musicToggle.checked
+          ? '音乐神经已独立开启；现场演唱服务尚未配置。'
+          : '音乐模块已关闭；普通语音聊天和系统听觉权限不受影响。';
+      });
 
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
       const memoryTopic = make('input');
@@ -914,7 +939,7 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled = !musicToggle.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.screenObservation !== true) {
           stopLiveVision();
           void window.petBridge.stopGameObserver().catch(() => {});
@@ -1020,7 +1045,7 @@
           audioState.textContent = '刷新音频源失败：' + String((error && error.message) || error);
         }
         captureAudio.disabled = !audioSourceSelect.value;
-        identifyMusicClues.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !musicToggle.checked || !audioSourceSelect.value;
       };
       refreshAudioSources.addEventListener('click', () => void refreshSystemAudioSources());
       audioSourceSelect.addEventListener('change', () => {
@@ -1225,6 +1250,10 @@
           syncInputControls();
           this.stopBigFishAudioCapture();
           await stopLearningHeartbeat();
+          musicToggle.checked = false;
+          musicModule.hidden = true;
+          identifyMusicClues.disabled = true;
+          composeSong.disabled = true;
           const state = await window.petBridge.stopBigFishCapabilities();
           updateStatus(state);
           gameState.textContent = '已停止所有观察与授权能力。';
