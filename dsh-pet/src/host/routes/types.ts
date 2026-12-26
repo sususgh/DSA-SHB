@@ -164,6 +164,8 @@ export interface PetRouteDeps {
   /** 单次对话保留的轮数。 */
   readonly memoryRounds: (conf: Record<string, unknown>) => number;
   /** 将大肥鱼文本送入当前 DSH 原生 Agent 会话；不创建独立聊天历史。 */
+  /** Optional host-only music fingerprint recognizer; API credentials never reach the renderer. */
+  readonly recognizeMusic?: (audio: Uint8Array, signal?: AbortSignal) => Promise<import('../music/recognition.ts').MusicRecognition>;
   readonly sendToActiveSession: (
     text: string,
     image?: PetImageRef,
