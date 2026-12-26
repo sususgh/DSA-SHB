@@ -13,7 +13,7 @@ import { validateBigFishSingingRequest, validateBigFishSingingResult } from '../
 export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {
   if (input.rest === 'bigfish/music/status') {
     if (input.method !== 'GET') return methodNotAllowed();
-    return okResult({ ok: true, configured: Boolean(deps.singing), provider: deps.singing?.id ?? null });
+    const available = deps.singing?.healthCheck ? await deps.singing.healthCheck() : false;\n    return okResult({ ok: true, configured: Boolean(deps.singing), available, provider: deps.singing?.id ?? null });
   }
   if (input.rest === 'bigfish/music/sing') {
     if (input.method !== 'POST') return methodNotAllowed();
