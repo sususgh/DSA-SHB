@@ -9,7 +9,11 @@ import { parseImageAttachment, type PetImageRef, type PetImageSink } from '../im
 import type { PetRouteDeps, RouteHandler } from './types.ts';
 import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';\nimport { validateBigFishSingingRequest, validateBigFishSingingResult } from '../music/singing.ts';
 
-export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {\n  if (input.rest === 'bigfish/music/sing') {
+export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {\n  if (input.rest === 'bigfish/music/status') {
+    if (input.method !== 'GET') return methodNotAllowed();
+    return okResult({ ok: true, configured: Boolean(deps.singing), provider: deps.singing?.id ?? null });
+  }
+\n  if (input.rest === 'bigfish/music/sing') {
     if (input.method !== 'POST') return methodNotAllowed();
     if (!deps.singing) return failResult('unsupported', '现场演唱引擎尚未配置；请启动 ACE-Step 1.5 并设置 ACESTEP_API_URL');
     let raw: Record<string, unknown>;
