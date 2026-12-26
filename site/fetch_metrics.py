@@ -55,12 +55,12 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-DEFAULT_REPO = "PC2005-cloud/dsh-pet"
-DEFAULT_NPM_PACKAGE = "dsh-pet"
+DEFAULT_REPO = "sususgh/DSA-SHB"
+DEFAULT_NPM_PACKAGE = "@sususgh/shb"
 GENERATOR = "fetch_metrics.py"
 GH_TIMEOUT = 240
 HTTP_TIMEOUT = 45
-HTTP_UA = "dsh-pet-metrics/1.0 (+https://github.com/PC2005-cloud/dsh-pet)"
+HTTP_UA = "dsh-pet-metrics/1.0 (+https://github.com/sususgh/DSA-SHB)"
 
 DATA_HEADER = (
     "// 本文件由 fetch_metrics.py 生成，请勿手改。\n"
