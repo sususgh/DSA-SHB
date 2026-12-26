@@ -97,7 +97,7 @@ export class AutonomousSkillLearningWorker {
     };
   }
 
-  observeAssistantMessage(sessionId: string, text: string): void {
+  async observeAssistantMessage(sessionId: string, text: string): Promise<void> {
     if (!this.isEnabled() || !this.pendingSessionId || sessionId !== this.pendingSessionId) return;
     const raw = text.trim().slice(0, MAX_RESULT_LENGTH);
     if (!this.pendingMarker || !raw.includes(this.pendingMarker)) return;
@@ -127,15 +127,17 @@ export class AutonomousSkillLearningWorker {
         summary: 'Public source cited by the DSH Agent research result: ' + url,
       })),
     ];
-    void this.memory
-      .addCandidate({
+    try {
+      await this.memory.addCandidate({
         id,
         sessionId,
         topicId: topic,
         evidence,
         now,
-      })
-      .catch(() => undefined);
+      });
+    } catch {
+      return;
+    }
     this.pendingSessionId = undefined;
     this.pendingMessageId = undefined;
     this.pendingMarker = undefined;
