@@ -125,13 +125,18 @@ describe('handleBigFishRoutes', () => {
           return { ok: true as const, sessionId: 'session-current', messageId: 'learn-message-1' };
         },
       });
-      const result = json(await call(
-        'POST',
-        'bigfish/learn',
-        JSON.stringify({ topicId: 'biology', content: 'Mitochondria produce most cellular ATP through oxidative phosphorylation.' }),
-        '',
-        dependencies,
-      ));
+      const result = json(
+        await call(
+          'POST',
+          'bigfish/learn',
+          JSON.stringify({
+            topicId: 'biology',
+            content: 'Mitochondria produce most cellular ATP through oxidative phosphorylation.',
+          }),
+          '',
+          dependencies,
+        ),
+      );
       assert.equal(result.obj.ok, true);
       assert.match(sent, /请学习并理解/);
       assert.match(sent, /Mitochondria/);

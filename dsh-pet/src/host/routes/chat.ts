@@ -52,7 +52,8 @@ export async function handleChatRoutes(deps: PetRouteDeps, input: RouteInput): P
         return invalidJson();
       }
       const text = typeof parsed.text === 'string' ? parsed.text.trim() : '请分析这张桌面画面。';
-      if (text.length > CHAT_MESSAGE_LIMIT) return failResult('bad-request', `视觉分析提示过长（限 ${CHAT_MESSAGE_LIMIT} 字）`);
+      if (text.length > CHAT_MESSAGE_LIMIT)
+        return failResult('bad-request', `视觉分析提示过长（限 ${CHAT_MESSAGE_LIMIT} 字）`);
       const admitted = await admitImage(deps, parsed.attachment);
       if (!admitted.ok) return admitted.res;
       if (!admitted.ref) return failResult('bad-request', '视觉分析请求缺少图片附件');

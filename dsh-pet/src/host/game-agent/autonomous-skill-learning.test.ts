@@ -45,7 +45,8 @@ describe('BigFish autonomous skill learning', () => {
       assert.ok(marker);
       await worker.observeAssistantMessage(
         'dsh-session',
-        marker + '\nSkill: data visualization. Use a clear question, select an appropriate chart, label axes, and validate data quality before presenting results. ' +
+        marker +
+          '\nSkill: data visualization. Use a clear question, select an appropriate chart, label axes, and validate data quality before presenting results. ' +
           'Source one https://example.org/guide and source two https://docs.example.org/reference provide the research basis.',
       );
       const items = await memory.list({ includeCandidates: true });
@@ -79,7 +80,9 @@ describe('BigFish autonomous skill learning', () => {
       assert.ok(marker);
       worker.observeAssistantMessage(
         's',
-        marker + ' A useful but uncited research summary with enough words to pass the length check. ' + 'extra details '.repeat(12),
+        marker +
+          ' A useful but uncited research summary with enough words to pass the length check. ' +
+          'extra details '.repeat(12),
       );
       assert.equal((await memory.list({ includeCandidates: true })).length, 0);
       worker.stop();

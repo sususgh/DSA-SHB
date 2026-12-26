@@ -29,7 +29,8 @@ export async function handleGameLearningRoutes(
     rest !== 'learning-consent' &&
     rest !== 'skill-learning-consent' &&
     rest !== 'skill-learning/status'
-  ) return undefined;
+  )
+    return undefined;
   try {
     if (rest === 'skill-learning/status') {
       if (method !== 'GET') return methodNotAllowed();
@@ -78,8 +79,10 @@ export async function handleGameLearningRoutes(
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (message === 'active-dsh-session-required') return failResult('bad-request', '请先在 DSH 电脑客户端打开原生对话，再开启无人值守学习');
-    if (message === 'computer-control-confirmation-required') return failResult('bad-request', '请先确认 DSH 电脑控制能力已开启');
+    if (message === 'active-dsh-session-required')
+      return failResult('bad-request', '请先在 DSH 电脑客户端打开原生对话，再开启无人值守学习');
+    if (message === 'computer-control-confirmation-required')
+      return failResult('bad-request', '请先确认 DSH 电脑控制能力已开启');
     if (message.startsWith('invalid-')) return failResult('bad-request', '游戏经验事件字段不合法');
     deps.log.warn(`[dsh-pet] 游戏经验读写失败：${message}`);
     return failResult('internal-error', 'dsh-pet: 游戏经验读写失败');

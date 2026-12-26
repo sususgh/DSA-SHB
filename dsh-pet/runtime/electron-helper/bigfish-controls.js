@@ -298,7 +298,10 @@
       const skillControlConfirmLabel = make('label', 'bf-muted');
       const skillControlConfirm = make('input');
       skillControlConfirm.type = 'checkbox';
-      skillControlConfirmLabel.append(skillControlConfirm, document.createTextNode(' 我已在 DSH 电脑客户端打开电脑控制能力，并确认当前原生对话会话正在运行。'));
+      skillControlConfirmLabel.append(
+        skillControlConfirm,
+        document.createTextNode(' 我已在 DSH 电脑客户端打开电脑控制能力，并确认当前原生对话会话正在运行。'),
+      );
       panel.appendChild(skillControlConfirmLabel);
       const skillLearningActions = make('div', 'bf-actions');
       const startSkillLearning = button('开启无人值守学习', 'bf-primary');
@@ -431,7 +434,11 @@
       preview.alt = '最近一帧游戏画面预览';
       preview.hidden = true;
       panel.appendChild(preview);
-      const gameState = make('div', 'bf-muted', '尚未启动实时识别。支持游戏窗口、浏览器、流媒体和桌面；仅分析你选择的来源。');
+      const gameState = make(
+        'div',
+        'bf-muted',
+        '尚未启动实时识别。支持游戏窗口、浏览器、流媒体和桌面；仅分析你选择的来源。',
+      );
       panel.appendChild(gameState);
       const visionOutput = make('div', 'bf-memory-card', 'AI 视觉分析结果将在这里显示。');
       visionOutput.setAttribute('aria-live', 'polite');
@@ -441,39 +448,67 @@
       const analyzeVisionFrame = async (frame, source = 'live') => {
         if (!frame || typeof frame.dataUrl !== 'string' || visionInFlight) return;
         const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
-        if (!match) { visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。'; return; }
+        if (!match) {
+          visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。';
+          return;
+        }
         visionInFlight = true;
         visionAbort = new AbortController();
         const capturedAt = Number(frame.capturedAt) || Date.now();
         gameState.textContent = '画面已采集，正在通过 DSH 当前 API 请求视觉分析…';
         try {
-          const response = await fetch(BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, signal: visionAbort.signal,
-            body: JSON.stringify({
-              text: '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' + source + '。',
-              attachment: { mediaType: match[1], data: match[2] },
-            }),
-          });
+          const response = await fetch(
+            BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop',
+            {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              signal: visionAbort.signal,
+              body: JSON.stringify({
+                text:
+                  '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' +
+                  source +
+                  '。',
+                attachment: { mediaType: match[1], data: match[2] },
+              }),
+            },
+          );
           const payload = await response.json();
-          if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.reason || ('DSH API HTTP ' + response.status));
+          if (!response.ok || payload.ok === false)
+            throw new Error(payload.message || payload.reason || 'DSH API HTTP ' + response.status);
           const resultText = typeof payload.text === 'string' ? payload.text : '';
           if (!resultText) throw new Error('DSH API 已响应但没有视觉分析文本；请检查当前模型是否支持图片输入。');
           visionOutput.textContent = resultText;
           gameState.textContent = 'AI 已分析画面 · ' + new Date(capturedAt).toLocaleTimeString() + ' · DSH API 正常';
           const learningEnabled = capabilityButtons.get('backgroundLearning')?.getAttribute('aria-pressed') === 'true';
           const now = Date.now();
-          if (learningEnabled && now - (this.bigFishLastLearningAt || 0) >= 60_000 && resultText !== this.bigFishLastLearningSummary) {
+          if (
+            learningEnabled &&
+            now - (this.bigFishLastLearningAt || 0) >= 60_000 &&
+            resultText !== this.bigFishLastLearningSummary
+          ) {
             const learningResponse = await fetch(BASE + '/neural-memory/candidates', {
-              method: 'POST', headers: { 'content-type': 'application/json' },
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
               body: JSON.stringify({
                 id: 'vision-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-                sessionId: 'desktop-vision-' + now.toString(36), topicId: 'desktop-observation', now,
-                evidence: [{ modality: 'text', sourceId: 'bigfish-live-vision', observedAt: capturedAt,
-                  modelId: 'dsh-active-model', confidence: 0.65, summary: resultText }],
+                sessionId: 'desktop-vision-' + now.toString(36),
+                topicId: 'desktop-observation',
+                now,
+                evidence: [
+                  {
+                    modality: 'text',
+                    sourceId: 'bigfish-live-vision',
+                    observedAt: capturedAt,
+                    modelId: 'dsh-active-model',
+                    confidence: 0.65,
+                    summary: resultText,
+                  },
+                ],
               }),
             });
             const learningPayload = await learningResponse.json();
-            if (!learningResponse.ok || learningPayload.ok === false) throw new Error(learningPayload.message || '视觉学习候选保存失败');
+            if (!learningResponse.ok || learningPayload.ok === false)
+              throw new Error(learningPayload.message || '视觉学习候选保存失败');
             this.bigFishLastLearningAt = now;
             this.bigFishLastLearningSummary = resultText;
             gameState.textContent += ' · 已加入待审核学习记忆';
@@ -483,8 +518,12 @@
           const message = String((error && error.message) || error);
           visionOutput.textContent = '视觉分析失败：' + message;
           gameState.textContent = /image|vision|图片|图像|视觉|unsupported|不支持/i.test(message)
-            ? '当前 DSH API / 模型可能不支持图片输入：' + message : 'DSH API 请求失败：' + message;
-        } finally { visionInFlight = false; visionAbort = null; }
+            ? '当前 DSH API / 模型可能不支持图片输入：' + message
+            : 'DSH API 请求失败：' + message;
+        } finally {
+          visionInFlight = false;
+          visionAbort = null;
+        }
       };
       let liveVisionBusy = false;
       const stopLiveVision = () => {
@@ -514,7 +553,8 @@
           stopLiveVision();
           liveVisionStart.disabled = true;
           liveVisionStop.disabled = false;
-          gameState.textContent = '持续识别已启动：每 5 秒将最新画面和分析指令送入当前 DSH 原生聊天；停止按钮可随时终止。';
+          gameState.textContent =
+            '持续识别已启动：每 5 秒将最新画面和分析指令送入当前 DSH 原生聊天；停止按钮可随时终止。';
           this.bigFishLiveVisionTimer = setInterval(async () => {
             if (liveVisionBusy || !this.bigFishLastFrame?.dataUrl) return;
             liveVisionBusy = true;
@@ -688,9 +728,11 @@
             if (transcript.trim()) {
               audioTranscript.value = transcript;
               await sendToNativeDsh(
-                '【大肥鱼实时听觉识别】以下是刚刚采集的系统音频转写。请判断它更像语音、对话、音乐歌词还是其他声音线索；若是音乐，分析可辨识的风格、节奏、乐器与歌词线索，明确不确定性；若是语音，提炼重点并回答。请将结果整理成可读答案。\n\n识别文字：\n' + transcript,
+                '【大肥鱼实时听觉识别】以下是刚刚采集的系统音频转写。请判断它更像语音、对话、音乐歌词还是其他声音线索；若是音乐，分析可辨识的风格、节奏、乐器与歌词线索，明确不确定性；若是语音，提炼重点并回答。请将结果整理成可读答案。\n\n识别文字：\n' +
+                  transcript,
               );
-              audioState.textContent = '持续听觉分析中 · 最近片段已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
+              audioState.textContent =
+                '持续听觉分析中 · 最近片段已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
             } else {
               audioState.textContent = '最近片段没有识别到清晰语音/歌词，继续监听所选来源。';
             }

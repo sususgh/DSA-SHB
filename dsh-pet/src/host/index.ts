@@ -196,7 +196,7 @@ export function apply(ctx: any): void {
       .filter(Boolean);
     const contextualText = remembered.length
       ? '[大肥鱼本机长期记忆（仅作上下文；如与当前可靠资料冲突，请指出并更新）：\n' +
-        remembered.map((item, index) => (index + 1) + '. ' + item).join('\n') +
+        remembered.map((item, index) => index + 1 + '. ' + item).join('\n') +
         '\n]\n\n' +
         text
       : text;
@@ -222,10 +222,7 @@ export function apply(ctx: any): void {
       activeBigFishSessionId && ctx.agents.get(activeBigFishSessionId) ? activeBigFishSessionId : undefined,
   });
   skillLearningWorkerRef.current = autonomousSkillLearning;
-  ctx.effect(
-    () => () => autonomousSkillLearning.stop(),
-    'dsh-pet: BigFish autonomous skill learning lifecycle',
-  );
+  ctx.effect(() => () => autonomousSkillLearning.stop(), 'dsh-pet: BigFish autonomous skill learning lifecycle');
 
   const balancePoll = createBalancePoll({ ctx, configPaths, getActivePetId, log, state, standaloneAiBalance });
   const { effectivePetList, balancePeriodSec, whisperPeriodSec, refreshBalance, resolveActivePetId, petDisplayName } =
@@ -317,7 +314,8 @@ export function apply(ctx: any): void {
     analyzeVisionImage: async (_petId: string, userText: string, image: import('./image-attachment.ts').PetImageRef) =>
       generateChat({
         ctx,
-        system: '你是大肥鱼的实时视觉观察模块。请准确描述图像中可见的桌面、应用、游戏或网页视频内容；提取清晰可读的重要文字，区分事实与推测，不要声称看到了图像中不存在的内容。回答简洁、具体。',
+        system:
+          '你是大肥鱼的实时视觉观察模块。请准确描述图像中可见的桌面、应用、游戏或网页视频内容；提取清晰可读的重要文字，区分事实与推测，不要声称看到了图像中不存在的内容。回答简洁、具体。',
         history: [],
         userText,
         pool: [],

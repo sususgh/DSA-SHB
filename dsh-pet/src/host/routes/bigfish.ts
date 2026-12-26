@@ -59,7 +59,9 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
             },
           ],
         });
-        saved.push(await deps.neuralMemory.verify(item.id, '用户明确发起学习；原始文本分段保存在本机神经记忆库。', now + index));
+        saved.push(
+          await deps.neuralMemory.verify(item.id, '用户明确发起学习；原始文本分段保存在本机神经记忆库。', now + index),
+        );
       }
       return okResult({
         ok: true,
@@ -69,7 +71,9 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
         topicId,
       });
     } catch (error) {
-      deps.ctx.logger?.warn?.('[dsh-pet] BigFish learning failed: ' + (error instanceof Error ? error.message : String(error)));
+      deps.ctx.logger?.warn?.(
+        '[dsh-pet] BigFish learning failed: ' + (error instanceof Error ? error.message : String(error)),
+      );
       return failResult('generate-error', '学习请求已处理失败；请检查本地记忆存储和 DSH 会话状态');
     }
   }
