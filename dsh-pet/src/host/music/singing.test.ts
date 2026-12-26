@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   validateBigFishSingingRequest,
   validateBigFishSingingResult,
+  validateBigFishLiveSingingChunk,
   type BigFishSingingRequest,
   type BigFishSingingResult,
 } from './singing.ts';
