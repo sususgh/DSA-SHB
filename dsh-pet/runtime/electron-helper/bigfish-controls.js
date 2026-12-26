@@ -873,7 +873,10 @@
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        if (state.capabilities.screenObservation !== true) {\n          stopLiveVision();\n          void window.petBridge.stopGameObserver().catch(() => {});\n        }
+        if (state.capabilities.screenObservation !== true) {
+          stopLiveVision();
+          void window.petBridge.stopGameObserver().catch(() => {});
+        }
         if (state.capabilities.systemAudio !== true) stopLiveAudio();
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
@@ -884,7 +887,9 @@
         }
       };
 
-      this.bigFishStopLiveVision = stopLiveVision;\n      this.bigFishStopLiveAudio = stopLiveAudio;\n      this.bigFishUpdateStatus = updateStatus;
+      this.bigFishStopLiveVision = stopLiveVision;
+      this.bigFishStopLiveAudio = stopLiveAudio;
+      this.bigFishUpdateStatus = updateStatus;
       this.bigFishStatusUnsubscribe = window.petBridge.onBigFishStatus(updateStatus);
       this.bigFishFrameUnsubscribe = window.petBridge.onGameFrame((frame) => {
         this.bigFishLastFrame = frame;
@@ -1285,7 +1290,9 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
-      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);\n      this.bigFishStopLiveVision?.();\n      this.bigFishStopLiveAudio?.();
+      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      this.bigFishStopLiveVision?.();
+      this.bigFishStopLiveAudio?.();
       if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
       if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
       this.bigFishLiveVisionTimer = undefined;
