@@ -827,10 +827,12 @@
           const response = await fetch(BASE + '/bigfish/music/status', { cache: 'no-store' });
           const status = await response.json();
           if (!response.ok || status.ok !== true) throw new Error(status.message || '音乐服务状态查询失败');
-          liveSingingStart.disabled = !status.configured;
-          musicState.textContent = status.configured
+          liveSingingStart.disabled = !status.available;
+          musicState.textContent = status.available
             ? '现场演唱引擎已连接：' + status.provider + '。填写歌词与曲风即可生成带人声和伴奏的歌曲。'
-            : '尚未连接 ACE-Step。请在运行桌面 Helper 的环境中设置 ACESTEP_API_URL，并重启插件。';
+            : status.configured
+              ? 'ACE-Step 地址已配置，但本机服务当前无法访问。请启动模型服务后重试。'
+              : '尚未配置 ACE-Step。请设置 ACESTEP_API_URL 并重启插件。';
         } catch (error) {
           musicState.textContent = '检查音乐服务失败：' + String((error && error.message) || error);
         }
