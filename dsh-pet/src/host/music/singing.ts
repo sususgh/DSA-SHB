@@ -61,10 +61,7 @@ export interface BigFishLiveSingingChunk {
 /** Streaming provider contract for live singing; ordinary TTS is not compatible. */
 export interface BigFishLiveSingingProvider {
   readonly id: string;
-  stream(
-    request: BigFishSingingRequest,
-    signal?: AbortSignal,
-  ): AsyncIterable<BigFishLiveSingingChunk>;
+  stream(request: BigFishSingingRequest, signal?: AbortSignal): AsyncIterable<BigFishLiveSingingChunk>;
 }
 
 /** Reject chunks that cannot be independently decoded or are not real vocal music. */

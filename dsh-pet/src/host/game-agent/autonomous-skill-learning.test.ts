@@ -77,7 +77,7 @@ describe('BigFish autonomous skill learning', () => {
       assert.match(sent, /国内外新闻资讯媒体/);
       assert.match(sent, /风俗民情/);
       assert.match(sent, /神话传说、民间故事/);
-      assert.match(sent, /不要下载或执行代码/);
+      assert.match(sent, /不下载或执行代码/);
       assert.match(sent, /不要因 Token 消耗较多或达到人为每日轮数上限而自行关闭/);
       const marker = sent.match(/BF-SKILL-RESULT-[a-z0-9-]+/)?.[0];
       assert.ok(marker);

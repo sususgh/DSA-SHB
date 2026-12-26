@@ -83,8 +83,9 @@ async function withDeadline<T>(
   task: (signal: AbortSignal) => Promise<T>,
 ): Promise<DeadlineResult<T>> {
   const controller = new AbortController();
+  // 不能 unref：实现永不返回且不理 signal 时，这是唯一能结束等待的定时器，
+  // unref 后它不会触发，等待方会随事件循环耗尽被悬挂取消（测试里表现为 cancelledByParent）。
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  timer.unref();
   const onAbort = (): void => controller.abort();
   signal?.addEventListener('abort', onAbort, { once: true });
   let onDeadline: (() => void) | undefined;

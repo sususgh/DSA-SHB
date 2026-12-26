@@ -25,7 +25,11 @@ export interface MusicRecognitionMatch {
 }
 
 export type MusicRecognitionResult =
-  | { readonly status: 'matched'; readonly match: MusicRecognitionMatch; readonly alternatives: readonly MusicRecognitionMatch[] }
+  | {
+      readonly status: 'matched';
+      readonly match: MusicRecognitionMatch;
+      readonly alternatives: readonly MusicRecognitionMatch[];
+    }
   | { readonly status: 'ambiguous'; readonly alternatives: readonly MusicRecognitionMatch[] }
   | { readonly status: 'not-found'; readonly reason: string };
 
@@ -73,7 +77,10 @@ export function parseAcoustIdMatches(payload: AcoustIdResponse): MusicRecognitio
     const score = Number(item.score ?? 0);
     for (const recording of item.recordings ?? []) {
       const title = recording.title?.trim();
-      const artist = recording.artists?.map((entry) => entry.name?.trim()).filter(Boolean).join(', ');
+      const artist = recording.artists
+        ?.map((entry) => entry.name?.trim())
+        .filter(Boolean)
+        .join(', ');
       if (!title || !artist || !Number.isFinite(score)) continue;
       matches.push({ title, artist, recordingId: recording.id, score });
     }
@@ -107,7 +114,9 @@ export async function recognizeMusicWithChromaprint(input: {
       const raw = JSON.parse(stdout) as { duration?: number; fingerprint?: string };
       parsed = parseFingerprintOutput('DURATION=' + raw.duration + '\nFINGERPRINT=' + (raw.fingerprint ?? ''));
     } catch (error) {
-      throw new Error('Chromaprint 指纹生成失败：' + (error instanceof Error ? error.message : String(error)), { cause: error });
+      throw new Error('Chromaprint 指纹生成失败：' + (error instanceof Error ? error.message : String(error)), {
+        cause: error,
+      });
     }
     const query = new URLSearchParams({
       client: input.apiKey,

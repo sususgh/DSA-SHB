@@ -197,12 +197,19 @@ export function createChatMemory(deps: ChatMemoryInput) {
     const recall = provider.recall;
     if (!recall) return undefined;
     // 竞速而不是只传 signal：provider 可以忽略 signal，核心不能因此挂住。
-    const signal = AbortSignal.timeout(provider.timeoutMs ?? DEFAULT_MEMORY_TIMEOUT_MS);
+    // 不能用 AbortSignal.timeout 竞速：它的内部定时器不钉住事件循环，实现永不返回时
+    // 等待方会随事件循环耗尽被悬挂取消（测试里表现为 cancelledByParent）。改用普通
+    // setTimeout 并在 finally 清理；到时同时 abort，让守规矩的实现提前收手。
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<undefined>((resolve) => {
-      signal.addEventListener('abort', () => resolve(undefined), { once: true });
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve(undefined);
+      }, provider.timeoutMs ?? DEFAULT_MEMORY_TIMEOUT_MS);
     });
     try {
-      const result = await Promise.race([Promise.resolve(recall.call(provider, req, signal)), deadline]);
+      const result = await Promise.race([Promise.resolve(recall.call(provider, req, controller.signal)), deadline]);
       if (result === undefined) return undefined;
       if (!isChatRequest(result)) {
         log.warn('[dsh-pet] 记忆召回返回非法请求体 id=' + provider.id);
@@ -214,6 +221,8 @@ export function createChatMemory(deps: ChatMemoryInput) {
         '[dsh-pet] 记忆召回失败 id=' + provider.id + '：' + (error instanceof Error ? error.message : String(error)),
       );
       return undefined;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   };
 
@@ -430,18 +439,25 @@ export function createChatMemory(deps: ChatMemoryInput) {
   const generateReply = async (provider: ChatMemoryProvider, input: ChatGenerateInput): Promise<ChatGenerateResult> => {
     const generate = provider.generate;
     if (!generate) return generateChat(input);
-    const signal = AbortSignal.timeout(CHAT_TIMEOUT_MS);
     // 竞速而不是只传 signal：实现忽略 signal 时，核心不能跟着挂住。
+    // 不能用 AbortSignal.timeout 竞速：它的内部定时器不钉住事件循环，实现永不返回时
+    // 等待方会随事件循环耗尽被悬挂取消（测试里表现为 cancelledByParent）。改用普通
+    // setTimeout 并在 finally 清理；到时同时 abort，让守规矩的实现提前收手。
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const expired: ChatGenerateResult = {
       ok: false,
       reason: 'generate-error',
       message: `生成超时（${CHAT_TIMEOUT_MS}ms）`,
     };
     const deadline = new Promise<ChatGenerateResult>((resolve) => {
-      signal.addEventListener('abort', () => resolve(expired), { once: true });
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve(expired);
+      }, CHAT_TIMEOUT_MS);
     });
     try {
-      const result = await Promise.race([Promise.resolve(generate.call(provider, input, signal)), deadline]);
+      const result = await Promise.race([Promise.resolve(generate.call(provider, input, controller.signal)), deadline]);
       if (isChatGenerateResult(result)) return result;
       log.warn('[dsh-pet] 生成实现返回非法结果 id=' + provider.id);
       return { ok: false, reason: 'generate-error', message: '生成实现返回了非法结果' };
@@ -449,6 +465,8 @@ export function createChatMemory(deps: ChatMemoryInput) {
       const message = error instanceof Error ? error.message : String(error);
       log.warn('[dsh-pet] 生成实现失败 id=' + provider.id + '：' + message);
       return { ok: false, reason: 'generate-error', message };
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   };
 

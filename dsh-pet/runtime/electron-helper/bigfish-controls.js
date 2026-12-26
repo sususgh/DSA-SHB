@@ -732,8 +732,7 @@
                   '\n\n识别文字：\n' +
                   transcript,
               );
-              audioState.textContent =
-                '持续听觉运行中 · 最近片段已分析：' + new Date().toLocaleTimeString();
+              audioState.textContent = '持续听觉运行中 · 最近片段已分析：' + new Date().toLocaleTimeString();
             },
             (message) => {
               audioState.textContent = message;
@@ -750,17 +749,16 @@
       const musicToggle = make('input');
       musicToggle.type = 'checkbox';
       musicToggle.checked = false;
-      musicToggleLabel.append(musicToggle, document.createTextNode(' 独立启用音乐神经（默认关闭，不影响普通语音聊天）'));
+      musicToggleLabel.append(
+        musicToggle,
+        document.createTextNode(' 独立启用音乐神经（默认关闭，不影响普通语音聊天）'),
+      );
       panel.appendChild(musicToggleLabel);
       const musicModule = make('section', 'bf-music-module');
       musicModule.hidden = true;
       musicModule.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
       musicModule.appendChild(
-        make(
-          'p',
-          'bf-muted',
-          '音乐模块独立运行。它只在你打开此开关后启用；系统听觉权限仍单独控制音频采集。',
-        ),
+        make('p', 'bf-muted', '音乐模块独立运行。它只在你打开此开关后启用；系统听觉权限仍单独控制音频采集。'),
       );
       const musicFileInput = make('input');
       musicFileInput.type = 'file';
@@ -947,7 +945,8 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        identifyMusicClues.disabled = !musicToggle.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled =
+          !musicToggle.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.screenObservation !== true) {
           stopLiveVision();
           void window.petBridge.stopGameObserver().catch(() => {});
@@ -1132,13 +1131,23 @@
           if (recognition.status === 'matched') {
             const match = recognition.match;
             musicTranscript.value = match.title + ' — ' + match.artist;
-            musicState.textContent = '识别成功：' + match.title + ' — ' + match.artist +
-              '（匹配分数 ' + match.score.toFixed(3) + '）。已将音乐分析任务送入 DSH，并保存为待审核长期记忆。';
+            musicState.textContent =
+              '识别成功：' +
+              match.title +
+              ' — ' +
+              match.artist +
+              '（匹配分数 ' +
+              match.score.toFixed(3) +
+              '）。已将音乐分析任务送入 DSH，并保存为待审核长期记忆。';
           } else if (recognition.status === 'ambiguous') {
-            musicState.textContent = '检测到多个相近版本，暂不自动记忆，请检查候选结果：' +
-              recognition.alternatives.map((item) => item.title + ' — ' + item.artist + ' (' + item.score.toFixed(2) + ')').join('；');
+            musicState.textContent =
+              '检测到多个相近版本，暂不自动记忆，请检查候选结果：' +
+              recognition.alternatives
+                .map((item) => item.title + ' — ' + item.artist + ' (' + item.score.toFixed(2) + ')')
+                .join('；');
           } else {
-            musicState.textContent = '暂未可靠识别：' + recognition.reason + '。不会猜测歌名；可换取更清晰、较完整的片段再试。';
+            musicState.textContent =
+              '暂未可靠识别：' + recognition.reason + '。不会猜测歌名；可换取更清晰、较完整的片段再试。';
           }
           await refreshMemory();
         } catch (error) {
@@ -1334,9 +1343,18 @@
       }
       if (this.bigFishAudioCapture) this.stopBigFishAudioCapture();
       const capture = {
-        stream: null, context: null, source: null, processor: null, gain: null,
-        abort: new AbortController(), chunks: [], sampleCount: 0, carry: new Float32Array(0),
-        queue: [], processing: false, droppedChunks: 0,
+        stream: null,
+        context: null,
+        source: null,
+        processor: null,
+        gain: null,
+        abort: new AbortController(),
+        chunks: [],
+        sampleCount: 0,
+        carry: new Float32Array(0),
+        queue: [],
+        processing: false,
+        droppedChunks: 0,
       };
       this.bigFishAudioCapture = capture;
       const TARGET_SECONDS = 5;
@@ -1383,11 +1401,7 @@
               return payload.text;
             } catch (error) {
               lastError = error;
-              if (
-                capture.abort.signal.aborted ||
-                error?.name === 'AbortError' ||
-                error?.retryable === false
-              ) {
+              if (capture.abort.signal.aborted || error?.name === 'AbortError' || error?.retryable === false) {
                 throw error;
               }
               if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));

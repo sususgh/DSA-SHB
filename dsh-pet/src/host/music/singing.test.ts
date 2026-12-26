@@ -73,5 +73,4 @@ describe('BigFish singing contract', () => {
     assert.equal(validateBigFishLiveSingingChunk({ ...chunk, hasLeadVocals: false } as never), false);
     assert.equal(validateBigFishLiveSingingChunk({ ...chunk, sequence: -1 }), false);
   });
-
 });

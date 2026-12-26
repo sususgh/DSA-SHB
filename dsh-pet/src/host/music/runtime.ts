@@ -35,18 +35,20 @@ async function probe(
       id,
       ready: false,
       executable,
-      reason: code === 'ENOENT' ? '未安装或不在 PATH 中' : (error instanceof Error ? error.message : String(error)),
+      reason: code === 'ENOENT' ? '未安装或不在 PATH 中' : error instanceof Error ? error.message : String(error),
     };
   }
 }
 
 /** Readiness checks only; does not install packages or contact external services. */
-export async function inspectMusicRuntime(options: {
-  readonly fpcalcPath?: string;
-  readonly ffmpegPath?: string;
-  readonly essentiaPath?: string;
-  readonly pythonPath?: string;
-} = {}): Promise<MusicRuntimeTool[]> {
+export async function inspectMusicRuntime(
+  options: {
+    readonly fpcalcPath?: string;
+    readonly ffmpegPath?: string;
+    readonly essentiaPath?: string;
+    readonly pythonPath?: string;
+  } = {},
+): Promise<MusicRuntimeTool[]> {
   const python = options.pythonPath || process.env.BIGFISH_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
   const results = await Promise.all([
     probe('chromaprint', options.fpcalcPath || process.env.FPCALC_PATH || 'fpcalc', ['-version']),

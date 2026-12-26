@@ -111,8 +111,9 @@ export function isQueueStale(queuedMs: number, nowMs: number, waitMs: number = S
 /** 给一个 Promise 套超时；超时 reject，原 Promise 不被取消（实现自己该处理放弃）。 */
 function withTimeout<T>(task: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    // 不能 unref：实现永不返回时，这是唯一能结束等待的定时器，unref 后它不会触发，
+    // 等待方会随事件循环耗尽被悬挂取消（测试里表现为 cancelledByParent）。
     const timer = setTimeout(() => reject(new Error('voice provider timed out')), timeoutMs);
-    timer.unref?.();
     task.then(
       (value) => {
         clearTimeout(timer);

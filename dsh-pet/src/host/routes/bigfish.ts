@@ -19,8 +19,14 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
     } catch {
       return invalidJson();
     }
-    const encoded = typeof raw.audioBase64 === 'string' ? raw.audioBase64.replace(/^data:audio\/[^;]+;base64,/i, '') : '';
-    if (!encoded || encoded.length > 16 * 1024 * 1024 || encoded.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+    const encoded =
+      typeof raw.audioBase64 === 'string' ? raw.audioBase64.replace(/^data:audio\/[^;]+;base64,/i, '') : '';
+    if (
+      !encoded ||
+      encoded.length > 16 * 1024 * 1024 ||
+      encoded.length % 4 !== 0 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)
+    ) {
       return failResult('bad-request', '请提供不超过 12 MiB 的有效音频 Base64 数据');
     }
     const audio = Buffer.from(encoded, 'base64');
@@ -32,11 +38,16 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
       if (result.status !== 'matched') return okResult({ ok: true, recognition: result, learned: false });
       const { match } = result;
       const summary =
-        '歌曲识别结果：' + match.title + '；艺术家：' + match.artist + '；AcoustID 匹配分数：' + match.score.toFixed(3) +
+        '歌曲识别结果：' +
+        match.title +
+        '；艺术家：' +
+        match.artist +
+        '；AcoustID 匹配分数：' +
+        match.score.toFixed(3) +
         '。该结果来自音频指纹匹配，仍需结合音频分析核验，不代表已获得歌曲版权或原始音轨。';
       const sent = await deps.sendToActiveSession(
         '请对以下已识别音乐进行深度音乐学分析：识别结果、匹配置信度、可能的版本差异；如有可用工具，请进一步分析节拍、调性、和弦、旋律轮廓、乐器与人声特征。区分数据库元数据与音频中实际可验证的特征，不要复述或补全受版权保护的完整歌词，也不要声称已训练模型权重。\\n\\n' +
-        summary,
+          summary,
       );
       const now = Date.now();
       const memory = await deps.neuralMemory.addCandidate({
@@ -44,14 +55,16 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
         sessionId: sent.ok ? sent.sessionId : 'music-recognition',
         topicId: 'music:' + (match.recordingId || match.title).slice(0, 100),
         now,
-        evidence: [{
-          modality: 'text',
-          sourceId: 'acoustid:' + (match.recordingId || match.title),
-          observedAt: now,
-          modelId: 'chromaprint-acoustid',
-          confidence: match.score,
-          summary,
-        }],
+        evidence: [
+          {
+            modality: 'text',
+            sourceId: 'acoustid:' + (match.recordingId || match.title),
+            observedAt: now,
+            modelId: 'chromaprint-acoustid',
+            confidence: match.score,
+            summary,
+          },
+        ],
       });
       return okResult({
         ok: true,
@@ -61,7 +74,9 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
         analysisSent: sent.ok,
       });
     } catch (error) {
-      deps.ctx.logger?.warn?.('[dsh-pet] music recognition failed: ' + (error instanceof Error ? error.message : String(error)));
+      deps.ctx.logger?.warn?.(
+        '[dsh-pet] music recognition failed: ' + (error instanceof Error ? error.message : String(error)),
+      );
       return failResult('generate-error', '音乐识别失败；请检查 fpcalc/Chromaprint、AcoustID 密钥及音频格式');
     }
   }

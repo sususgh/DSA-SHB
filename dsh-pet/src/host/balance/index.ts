@@ -70,11 +70,12 @@ export async function queryBalance(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => {
+      // 不能 unref：实现永不返回时这是唯一能结束等待的定时器，unref 后不会触发，
+      // 等待方会随事件循环耗尽被悬挂取消（测试里表现为 cancelledByParent）。
       timer = setTimeout(
         () => reject(new Error('余额查询超时（' + Math.round(budgetMs / 1000) + ' 秒），请稍后重试')),
         budgetMs,
       );
-      timer.unref();
     });
     // 超时只结束宿主等待，不宣称取消服务商请求；迟到结果由 race 丢弃。
     return await Promise.race([def.fetch({ provider, key, resolveAccount: account }), timeout]);
