@@ -19,12 +19,16 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
     } catch {
       return invalidJson();
     }
-    const encoded = typeof raw.audioBase64 === 'string' ? raw.audioBase64.replace(/^data:audio\\/[^;]+;base64,/, '') : '';
-    if (!encoded || encoded.length > 16 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    const encoded = typeof raw.audioBase64 === 'string' ? raw.audioBase64.replace(/^data:audio\/[^;]+;base64,/i, '') : '';
+    if (!encoded || encoded.length > 16 * 1024 * 1024 || encoded.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
       return failResult('bad-request', '请提供不超过 12 MiB 的有效音频 Base64 数据');
     }
+    const audio = Buffer.from(encoded, 'base64');
+    if (!audio.length || audio.length > 12 * 1024 * 1024) {
+      return failResult('bad-request', '解码后的音频必须小于等于 12 MiB');
+    }
     try {
-      const result = await deps.recognizeMusic(new Uint8Array(Buffer.from(encoded, 'base64')), input.signal);
+      const result = await deps.recognizeMusic(new Uint8Array(audio), input.signal);
       if (result.status !== 'matched') return okResult({ ok: true, recognition: result, learned: false });
       const { match } = result;
       const summary =
