@@ -83,15 +83,20 @@ function mediaTypeFor(url: string): BigFishSingingResult['mediaType'] {
 
 export class AceStepSingingProvider implements BigFishSingingProvider {
   readonly id = 'ace-step-1.5';
+  private readonly options: {
+    readonly baseUrl: string;
+    readonly apiKey?: string;
+    readonly timeoutMs?: number;
+    readonly pollIntervalMs?: number;
+  };
 
-  constructor(
-    private readonly options: {
-      readonly baseUrl: string;
-      readonly apiKey?: string;
-      readonly timeoutMs?: number;
-      readonly pollIntervalMs?: number;
-    },
-  ) {
+  constructor(options: {
+    readonly baseUrl: string;
+    readonly apiKey?: string;
+    readonly timeoutMs?: number;
+    readonly pollIntervalMs?: number;
+  }) {
+    this.options = options;
     const parsed = new URL(options.baseUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error('ACE-Step 地址必须使用 HTTP 或 HTTPS');
