@@ -26,7 +26,7 @@ describe('BigFish singing contract', () => {
     assert.deepEqual(validateBigFishSingingRequest(request), { ok: true, request });
   });
 
-  test('rejects empty lyrics and missing style', () => {
+  test('accepts an original synthetic voice without a reference recording', () => {\n    const { voiceReference: _voiceReference, ...withoutReference } = request;\n    assert.deepEqual(validateBigFishSingingRequest(withoutReference), { ok: true, request: withoutReference });\n  });\n\n  test('rejects empty lyrics and missing style', () => {
     assert.equal(validateBigFishSingingRequest({ ...request, lyrics: '  ' }).ok, false);
     assert.equal(validateBigFishSingingRequest({ ...request, style: ' ' }).ok, false);
   });
@@ -39,7 +39,7 @@ describe('BigFish singing contract', () => {
       }).ok,
       false,
     );
-    assert.equal(validateBigFishSingingRequest({ ...request, tempoBpm: 300 }).ok, false);
+    assert.equal(validateBigFishSingingRequest({ ...request, tempoBpm: 300 }).ok, false);\n    assert.equal(validateBigFishSingingRequest({ ...request, durationSeconds: 700 }).ok, false);
   });
 
   test('accepts only a finished vocal + melody + accompaniment render', () => {
