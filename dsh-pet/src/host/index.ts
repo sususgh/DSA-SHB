@@ -40,6 +40,7 @@ import { ensureEdgeProvider } from './voice/builtin-edge.ts';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { createVoiceService } from './voice/speak.ts';
 import { createHearService } from './voice/hear.ts';
+import { recognizeMusic } from './music/recognition.ts';
 import { listChatMemoryProviders } from './chat-memory-provider.ts';
 import { TODO_FILE_NAME, TodoStore } from './todo/store.ts';
 import { join } from 'node:path';
@@ -326,6 +327,11 @@ export function apply(ctx: any): void {
     ...desktopHelper,
     ...sessionNotify,
     ctx,
+    recognizeMusic: async (audio, signal) => {
+      const configured = readAllConfig(configPaths).main?.acoustidApiKey;
+      const apiKey = typeof configured === 'string' && configured.trim() ? configured.trim() : process.env.ACOUSTID_API_KEY || '';
+      return recognizeMusic({ audio, apiKey, signal });
+    },
     sendToActiveSession,
     getBigFishEvents,
     todos,
