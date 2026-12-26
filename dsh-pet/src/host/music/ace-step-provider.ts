@@ -28,7 +28,7 @@ interface AceTask {
 }
 
 const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
-const MAX_AUDIO_BYTES = 48 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 48 * 1024 * 1024;\n\nfunction waitForNextPoll(signal: AbortSignal | undefined, milliseconds: number): Promise<void> {\n  return new Promise((resolve, reject) => {\n    const finish = () => {\n      signal?.removeEventListener('abort', abort);\n      resolve();\n    };\n    const timer = setTimeout(finish, milliseconds);\n    const abort = () => {\n      clearTimeout(timer);\n      signal?.removeEventListener('abort', abort);\n      reject(new DOMException('请求已取消', 'AbortError'));\n    };\n    signal?.addEventListener('abort', abort, { once: true });\n  });\n}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -139,13 +139,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
         break;
       }
       if (status === 2) throw new Error(typeof row.error === 'string' ? row.error : 'ACE-Step 歌曲生成失败');
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, this.options.pollIntervalMs ?? 2000);
-        signal?.addEventListener('abort', () => {
-          clearTimeout(timer);
-          reject(new DOMException('请求已取消', 'AbortError'));
-        }, { once: true });
-      });
+      await waitForNextPoll(signal, this.options.pollIntervalMs ?? 2000);
     }
     if (!completed) throw new Error('歌曲生成超时；请检查本地模型服务和设备资源');
 
