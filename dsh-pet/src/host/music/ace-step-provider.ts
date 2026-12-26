@@ -21,7 +21,16 @@ interface AceTask {
   readonly error?: string;
 }
 
-interface AceStepOptions {\n  readonly baseUrl: string;\n  readonly apiKey?: string;\n  readonly timeoutMs?: number;\n  readonly pollIntervalMs?: number;\n}\n\nconst optionsByProvider = new WeakMap<object, AceStepOptions>();\n\nconst DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
+interface AceStepOptions {
+  readonly baseUrl: string;
+  readonly apiKey?: string;
+  readonly timeoutMs?: number;
+  readonly pollIntervalMs?: number;
+}
+
+const optionsByProvider = new WeakMap<object, AceStepOptions>();
+
+const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_AUDIO_BYTES = 48 * 1024 * 1024;
 
 function waitForNextPoll(signal: AbortSignal | undefined, milliseconds: number): Promise<void> {
@@ -94,7 +103,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
     }
   }
 
-  async generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult> {
+  async generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult> {\n    const options = optionsByProvider.get(this);\n    if (!options) throw new Error('ACE-Step provider 配置不可用');
     if (!request.lyrics.trim()) throw new Error('歌词不能为空');
     if (!request.style.trim()) throw new Error('歌曲风格不能为空');
     if (signal?.aborted) throw new DOMException('请求已取消', 'AbortError');
