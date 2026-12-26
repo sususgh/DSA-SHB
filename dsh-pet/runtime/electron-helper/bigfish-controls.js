@@ -770,6 +770,7 @@
       const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
       identifyMusicClues.disabled = true;
       const composeSong = button('准备原创歌曲创作提示');
+      composeSong.disabled = true;
       const liveSingingStart = button('现场演唱（歌声引擎未接入）', 'bf-primary');
       liveSingingStart.disabled = true;
       musicActions.append(identifyMusicClues, composeSong, liveSingingStart);
