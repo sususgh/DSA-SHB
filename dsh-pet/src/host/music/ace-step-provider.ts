@@ -107,7 +107,7 @@ export class AceStepSingingProvider implements BigFishSingingProvider {
           .join(', '),
         lyrics: request.lyrics,
         vocal_language: request.language || 'zh',
-        bpm: request.tempoBpm,
+        bpm: request.tempoBpm,\n        audio_duration: request.durationSeconds,
         audio_format: 'mp3',
         task_type: 'text2music',
         thinking: true,
