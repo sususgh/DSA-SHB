@@ -28,7 +28,23 @@ interface AceTask {
 }
 
 const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
-const MAX_AUDIO_BYTES = 48 * 1024 * 1024;\n\nfunction waitForNextPoll(signal: AbortSignal | undefined, milliseconds: number): Promise<void> {\n  return new Promise((resolve, reject) => {\n    const finish = () => {\n      signal?.removeEventListener('abort', abort);\n      resolve();\n    };\n    const timer = setTimeout(finish, milliseconds);\n    const abort = () => {\n      clearTimeout(timer);\n      signal?.removeEventListener('abort', abort);\n      reject(new DOMException('请求已取消', 'AbortError'));\n    };\n    signal?.addEventListener('abort', abort, { once: true });\n  });\n}
+const MAX_AUDIO_BYTES = 48 * 1024 * 1024;
+
+function waitForNextPoll(signal: AbortSignal | undefined, milliseconds: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const finish = () => {
+      signal?.removeEventListener('abort', abort);
+      resolve();
+    };
+    const timer = setTimeout(finish, milliseconds);
+    const abort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      reject(new DOMException('请求已取消', 'AbortError'));
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+  });
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
