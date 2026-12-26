@@ -66,6 +66,26 @@ A future singing adapter must target a music-generation service that grants the 
 
 Only text metadata, user notes, and high-level style observations may be proposed as neural-memory candidates. Raw recordings, full copyrighted lyrics, and unauthorized audio must not be persisted as long-term memory or used to train a recognition model. Memory candidates remain untrusted until the user reviews and verifies them.
 
+## Music fingerprint recognition implementation (2026-12-26)
+
+The dedicated `feat/bigfish-music-intelligence` development branch adds a first executable recognition path:
+
+- The BigFish console accepts a user-selected audio sample and posts it to `POST /bigfish/music/recognize`.
+- The host runs the open-source Chromaprint `fpcalc` executable locally. It writes the sample to a short-lived OS temp directory and removes that directory in a `finally` block.
+- The host sends only the fingerprint, rounded duration, and host-side AcoustID client key to AcoustID. The raw sample is not sent to AcoustID and the key is never exposed to renderer JavaScript.
+- The recognizer rejects files above 12 MiB, samples outside 8–120 seconds, invalid fingerprints, low-confidence results, and ambiguous top matches.
+- A confident match is forwarded to the active DSH native Agent for analysis. Track metadata and match confidence are stored as a neural-memory **candidate**, not silently promoted to verified knowledge.
+- Configure `ACOUSTID_API_KEY` in the DSH host environment or `main.acoustidApiKey` in the host config. Install FFmpeg/Chromaprint and ensure `fpcalc` is on PATH; set `FPCALC_PATH` if needed.
+
+Chromaprint/AcoustID is a recording-fingerprint catalogue lookup, not a universal music recognizer. It cannot guarantee identification of covers, remixes, humming, live renditions, or tracks absent from the catalogue. Those cases require a separate acoustic-analysis model and should return unknown rather than guessed titles.
+
+## Remaining music intelligence work
+
+- **Essentia**: integrate a local analysis worker for tempo, beat, key, chords, melody contour, and timbral descriptors.
+- **Demucs**: integrate optional vocal/instrumental stem separation. This is a separate, compute-intensive local worker; do not run it in the Electron renderer or block the capture loop.
+- **Singing synthesis**: the existing `singing.ts` contract still has no provider adapter. A real licensed generation provider, a user-authorized BigFish voice reference, full vocal+melody+accompaniment validation, playback, and MP3 export remain to be implemented and tested.
+- **Continuous capture**: the new endpoint currently recognizes user-selected audio files. Live desktop audio must feed the same recognition pipeline through a bounded, consented host-side queue before it can be called continuous music recognition.
+
 ## Configuration still required for full music features
 
 - Music fingerprint recognition provider and host-side credential.
