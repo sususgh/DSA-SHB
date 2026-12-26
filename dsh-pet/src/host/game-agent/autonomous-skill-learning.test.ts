@@ -43,7 +43,7 @@ describe('BigFish autonomous skill learning', () => {
       assert.match(sent, /不要下载或执行程序/);
       const marker = sent.match(/BF-SKILL-RESULT-[a-z0-9-]+/)?.[0];
       assert.ok(marker);
-      worker.observeAssistantMessage(
+      await worker.observeAssistantMessage(
         'dsh-session',
         marker + '\nSkill: data visualization. Use a clear question, select an appropriate chart, label axes, and validate data quality before presenting results. ' +
           'Source one https://example.org/guide and source two https://docs.example.org/reference provide the research basis.',
