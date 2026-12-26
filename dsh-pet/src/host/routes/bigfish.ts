@@ -7,7 +7,7 @@
  */
 import { parseImageAttachment, type PetImageRef, type PetImageSink } from '../image-attachment.ts';
 import type { PetRouteDeps, RouteHandler } from './types.ts';
-import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';
+import { failResult, invalidJson, methodNotAllowed, okResult } from './result.ts';\nimport { validateBigFishSingingRequest, validateBigFishSingingResult } from '../music/singing.ts';
 
 export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, input) => {\n  if (input.rest === 'bigfish/music/sing') {
     if (input.method !== 'POST') return methodNotAllowed();
