@@ -23,6 +23,41 @@ describe('BigFish autonomous skill learning', () => {
     worker.stop();
   });
 
+  test('keeps unattended consent active beyond the old 30-second lease until explicitly stopped', () => {
+    const memory = new NeuralMemoryStore('/tmp/not-used.json');
+    let now = 1_800_000_000_000;
+    const worker = new AutonomousSkillLearningWorker({
+      memory,
+      sendToActiveSession: async () => ({ ok: false as const, message: 'not-used' }),
+      getActiveSessionId: () => 'dsh-session',
+      now: () => now,
+    });
+    worker.setConsent(true, true);
+    now += 60_000;
+    assert.equal(worker.getState().enabled, true);
+    worker.setConsent(false);
+    assert.equal(worker.getState().enabled, false);
+    worker.stop();
+  });
+
+  test('keeps consent enabled while the active DSH session is temporarily unavailable', () => {
+    const memory = new NeuralMemoryStore('/tmp/not-used.json');
+    const session: { value?: string } = { value: 'dsh-session' };
+    const worker = new AutonomousSkillLearningWorker({
+      memory,
+      sendToActiveSession: async () => ({ ok: false as const, message: 'not-used' }),
+      getActiveSessionId: () => session.value,
+    });
+    worker.setConsent(true, true);
+    session.value = undefined;
+    assert.equal(worker.heartbeat().enabled, true);
+    session.value = 'dsh-session';
+    assert.equal(worker.heartbeat().enabled, true);
+    worker.setConsent(false);
+    assert.equal(worker.getState().enabled, false);
+    worker.stop();
+  });
+
   test('sends research through the active DSH session and stores cited results as candidates', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bigfish-skill-learning-'));
     try {
@@ -39,8 +74,11 @@ describe('BigFish autonomous skill learning', () => {
       const state = worker.setConsent(true, true);
       assert.equal(state.enabled, true);
       await wait(20);
-      assert.match(sent, /公开网页搜索\/浏览工具/);
-      assert.match(sent, /不要下载或执行程序/);
+      assert.match(sent, /国内外新闻资讯媒体/);
+      assert.match(sent, /风俗民情/);
+      assert.match(sent, /神话传说、民间故事/);
+      assert.match(sent, /不要下载或执行代码/);
+      assert.match(sent, /不要因 Token 消耗较多或达到人为每日轮数上限而自行关闭/);
       const marker = sent.match(/BF-SKILL-RESULT-[a-z0-9-]+/)?.[0];
       assert.ok(marker);
       await worker.observeAssistantMessage(

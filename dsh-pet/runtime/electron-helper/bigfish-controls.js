@@ -17,7 +17,7 @@
     {
       name: 'systemAudio',
       label: '系统声音识别',
-      detail: 'Windows 用户主动选择显示器音频源后，可采集 5 秒样本并转写；不会持续监听。',
+      detail: 'Windows 用户主动选择显示器音频源后，可进行连续音频采集与分段转写；也支持手动采集 5 秒样本。',
       active: true,
     },
     {
@@ -666,12 +666,12 @@
       panel.appendChild(micActions);
       panel.appendChild(make('p', 'bf-muted', '语音识别结果进入现有对话框，由你确认后再发送。'));
 
-      panel.appendChild(make('div', 'bf-section', '系统听觉 · 5 秒音频识别'));
+      panel.appendChild(make('div', 'bf-section', '系统听觉 · 连续音频识别'));
       panel.appendChild(
         make(
           'p',
           'bf-muted',
-          '仅支持 Windows。选择显示器音频源后，手动采集 5 秒并调用已配置的语音识别服务；不会持续监听。',
+          '仅支持 Windows。选择显示器音频源后，可手动识别 5 秒，也可启动连续音频流；连续模式保持同一采集会话，按 5 秒重叠分段送入已配置的语音识别服务。',
         ),
       );
       const audioActions = make('div', 'bf-actions');
@@ -696,18 +696,18 @@
       panel.appendChild(copyAudioTranscript);
       const audioState = make('div', 'bf-muted', '系统声音尚未采集。持续识别仅处理你选择的音频源。');
       panel.appendChild(audioState);
-      let liveAudioBusy = false;
       const stopLiveAudio = () => {
-        if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
+        this.bigFishLiveAudioActive = false;
+        this.stopBigFishAudioCapture();
         this.bigFishLiveAudioTimer = undefined;
         liveAudioStart.disabled = false;
         liveAudioStop.disabled = true;
       };
       liveAudioStop.addEventListener('click', () => {
         stopLiveAudio();
-        audioState.textContent = '已停止持续听觉识别。';
+        audioState.textContent = '已停止持续听觉识别，音频设备已释放。';
       });
-      liveAudioStart.addEventListener('click', () => {
+      liveAudioStart.addEventListener('click', async () => {
         if (capabilityButtons.get('systemAudio')?.getAttribute('aria-pressed') !== 'true') {
           audioState.textContent = '请先开启系统声音权限。';
           return;
@@ -719,57 +719,90 @@
         stopLiveAudio();
         liveAudioStart.disabled = true;
         liveAudioStop.disabled = false;
-        audioState.textContent = '持续听觉已启动：每 7 秒采集一个 5 秒片段，识别后送入当前 DSH 原生聊天。';
-        const analyzeAudioChunk = async () => {
-          if (liveAudioBusy || !audioSourceSelect.value) return;
-          liveAudioBusy = true;
-          try {
-            const transcript = await this.captureBigFishSystemAudio(audioSourceSelect.value);
-            if (transcript.trim()) {
-              audioTranscript.value = transcript;
+        this.bigFishLiveAudioActive = true;
+        audioState.textContent = '正在建立持续音频流…';
+        try {
+          await this.startBigFishContinuousSystemAudio(
+            audioSourceSelect.value,
+            async (transcript) => {
+              audioTranscript.value = (audioTranscript.value + '\n' + transcript).trim().slice(-12000);
               await sendToNativeDsh(
-                '【大肥鱼实时听觉识别】以下是刚刚采集的系统音频转写。请判断它更像语音、对话、音乐歌词还是其他声音线索；若是音乐，分析可辨识的风格、节奏、乐器与歌词线索，明确不确定性；若是语音，提炼重点并回答。请将结果整理成可读答案。\n\n识别文字：\n' +
+                '【大肥鱼实时听觉识别】以下是连续音频流中的一个带重叠边界片段。' +
+                  '请结合前后文判断语音、对话、音乐或环境声音；音乐只分析可辨识的风格、节奏、乐器与线索，并说明不确定性；语音请提炼重点。' +
+                  '\n\n识别文字：\n' +
                   transcript,
               );
               audioState.textContent =
-                '持续听觉分析中 · 最近片段已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
-            } else {
-              audioState.textContent = '最近片段没有识别到清晰语音/歌词，继续监听所选来源。';
-            }
-          } catch (error) {
-            audioState.textContent = '持续听觉识别失败：' + String((error && error.message) || error);
-          } finally {
-            liveAudioBusy = false;
-          }
-        };
-        void analyzeAudioChunk();
-        this.bigFishLiveAudioTimer = setInterval(() => void analyzeAudioChunk(), 7000);
+                '持续听觉运行中 · 最近片段已分析：' + new Date().toLocaleTimeString();
+            },
+            (message) => {
+              audioState.textContent = message;
+            },
+          );
+          audioState.textContent = '持续音频流已建立：连续采集、5 秒重叠分段、队列处理与失败重试已启动。';
+        } catch (error) {
+          stopLiveAudio();
+          audioState.textContent = '启动持续听觉失败：' + String((error && error.message) || error);
+        }
       });
 
-      panel.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
-      panel.appendChild(
+      const musicToggleLabel = make('label', 'bf-muted');
+      const musicToggle = make('input');
+      musicToggle.type = 'checkbox';
+      musicToggle.checked = false;
+      musicToggleLabel.append(musicToggle, document.createTextNode(' 独立启用音乐神经（默认关闭，不影响普通语音聊天）'));
+      panel.appendChild(musicToggleLabel);
+      const musicModule = make('section', 'bf-music-module');
+      musicModule.hidden = true;
+      musicModule.appendChild(make('div', 'bf-section', '音乐神经 · 识别线索与原创创作'));
+      musicModule.appendChild(
         make(
           'p',
           'bf-muted',
-          '先复用已配置的 DSH 语音识别提取短片段中的人声/歌词线索，再交给当前模型分析。此步骤不是曲库指纹识别；完整歌曲匹配需配置授权的音乐识别服务。',
+          '音乐模块独立运行。它只在你打开此开关后启用；系统听觉权限仍单独控制音频采集。',
         ),
       );
+      const musicFileInput = make('input');
+      musicFileInput.type = 'file';
+      musicFileInput.accept = 'audio/*,.wav,.mp3,.flac,.ogg,.m4a';
+      const recognizeMusicFile = button('用音乐指纹识别歌曲', 'bf-primary');
+      recognizeMusicFile.disabled = true;
+      musicModule.append(musicFileInput, recognizeMusicFile);
       const musicTranscript = make('textarea');
       musicTranscript.placeholder = '采集后显示识别到的人声或歌词片段；嘈杂伴奏可能影响识别。';
       musicTranscript.readOnly = true;
-      panel.appendChild(musicTranscript);
+      musicModule.appendChild(musicTranscript);
       const musicActions = make('div', 'bf-actions');
       const identifyMusicClues = button('采集并提取歌词线索', 'bf-primary');
       identifyMusicClues.disabled = true;
       const composeSong = button('准备原创歌曲创作提示');
-      musicActions.append(identifyMusicClues, composeSong);
-      panel.appendChild(musicActions);
+      composeSong.disabled = true;
+      const liveSingingStart = button('现场演唱（歌声引擎未接入）', 'bf-primary');
+      liveSingingStart.disabled = true;
+      musicActions.append(identifyMusicClues, composeSong, liveSingingStart);
+      musicModule.appendChild(musicActions);
+      const liveSingingNote = make(
+        'p',
+        'bf-muted',
+        '现场演唱需要可输出独立音频片段的歌声合成服务，以及获得授权的大肥鱼声音参考。目前仓库尚未配置真实歌声服务，因此此按钮保持禁用，不会用 TTS 冒充演唱。',
+      );
+      musicModule.appendChild(liveSingingNote);
       const musicState = make(
         'div',
         'bf-muted',
-        '歌曲指纹识别与真正的 AI 歌声生成服务尚未配置；不会把 TTS 朗读伪装成唱歌。',
+        '音乐模块已关闭。开启后可使用当前已接通的歌词线索分析与原创歌曲提示；真实现场演唱仍等待歌声引擎接入。',
       );
-      panel.appendChild(musicState);
+      musicModule.appendChild(musicState);
+      panel.appendChild(musicModule);
+      musicToggle.addEventListener('change', () => {
+        musicModule.hidden = !musicToggle.checked;
+        identifyMusicClues.disabled = !musicToggle.checked || !audioSourceSelect.value;
+        composeSong.disabled = !musicToggle.checked;
+        recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
+        musicState.textContent = musicToggle.checked
+          ? '音乐神经已独立开启；现场演唱服务尚未配置。'
+          : '音乐模块已关闭；普通语音聊天和系统听觉权限不受影响。';
+      });
 
       panel.appendChild(make('div', 'bf-section', '记忆神经 · 用户审核的长期记忆'));
       const memoryTopic = make('input');
@@ -914,7 +947,7 @@
         stopMic.disabled = state.capabilities.microphone !== true;
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
+        identifyMusicClues.disabled = !musicToggle.checked || state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         if (state.capabilities.screenObservation !== true) {
           stopLiveVision();
           void window.petBridge.stopGameObserver().catch(() => {});
@@ -1020,10 +1053,14 @@
           audioState.textContent = '刷新音频源失败：' + String((error && error.message) || error);
         }
         captureAudio.disabled = !audioSourceSelect.value;
-        identifyMusicClues.disabled = !audioSourceSelect.value;
+        identifyMusicClues.disabled = !musicToggle.checked || !audioSourceSelect.value;
       };
       refreshAudioSources.addEventListener('click', () => void refreshSystemAudioSources());
       audioSourceSelect.addEventListener('change', () => {
+        if (this.bigFishLiveAudioActive) {
+          stopLiveAudio();
+          audioState.textContent = '音频来源已更改，旧来源的持续采集已停止；请重新启动识别。';
+        }
         captureAudio.disabled = !audioSourceSelect.value;
         identifyMusicClues.disabled = !audioSourceSelect.value;
       });
@@ -1065,6 +1102,51 @@
         }
       });
 
+      musicFileInput.addEventListener('change', () => {
+        recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
+      });
+      recognizeMusicFile.addEventListener('click', async () => {
+        const file = musicFileInput.files?.[0];
+        if (!file) return;
+        if (file.size > 12 * 1024 * 1024) {
+          musicState.textContent = '音频文件超过 12 MiB，请先裁剪为 8–120 秒的片段。';
+          return;
+        }
+        recognizeMusicFile.disabled = true;
+        musicState.textContent = '正在使用本地 Chromaprint 生成音频指纹，再查询 AcoustID 曲库…';
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(reader.error || new Error('音频读取失败'));
+            reader.readAsDataURL(file);
+          });
+          const response = await fetch(BASE + '/bigfish/music/recognize', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ audioBase64: String(dataUrl).split(',')[1] || '' }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || '音乐识别请求失败');
+          const recognition = payload.recognition;
+          if (recognition.status === 'matched') {
+            const match = recognition.match;
+            musicTranscript.value = match.title + ' — ' + match.artist;
+            musicState.textContent = '识别成功：' + match.title + ' — ' + match.artist +
+              '（匹配分数 ' + match.score.toFixed(3) + '）。已将音乐分析任务送入 DSH，并保存为待审核长期记忆。';
+          } else if (recognition.status === 'ambiguous') {
+            musicState.textContent = '检测到多个相近版本，暂不自动记忆，请检查候选结果：' +
+              recognition.alternatives.map((item) => item.title + ' — ' + item.artist + ' (' + item.score.toFixed(2) + ')').join('；');
+          } else {
+            musicState.textContent = '暂未可靠识别：' + recognition.reason + '。不会猜测歌名；可换取更清晰、较完整的片段再试。';
+          }
+          await refreshMemory();
+        } catch (error) {
+          musicState.textContent = '音乐指纹识别失败：' + String((error && error.message) || error);
+        } finally {
+          recognizeMusicFile.disabled = !musicToggle.checked || !musicFileInput.files?.length;
+        }
+      });
       identifyMusicClues.addEventListener('click', async () => {
         if (!audioSourceSelect.value) {
           musicState.textContent = '请先在“系统听觉”区域刷新并选择一个音频源。';
@@ -1221,6 +1303,10 @@
           syncInputControls();
           this.stopBigFishAudioCapture();
           await stopLearningHeartbeat();
+          musicToggle.checked = false;
+          musicModule.hidden = true;
+          identifyMusicClues.disabled = true;
+          composeSong.disabled = true;
           const state = await window.petBridge.stopBigFishCapabilities();
           updateStatus(state);
           gameState.textContent = '已停止所有观察与授权能力。';
@@ -1240,6 +1326,145 @@
         .catch((error) => {
           statusLine.textContent = '读取能力状态失败：' + String((error && error.message) || error);
         });
+    },
+
+    async startBigFishContinuousSystemAudio(sourceId, onTranscript, onStatus = () => {}) {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        throw new Error('当前 Electron 环境不支持桌面音频采集');
+      }
+      if (this.bigFishAudioCapture) this.stopBigFishAudioCapture();
+      const capture = {
+        stream: null, context: null, source: null, processor: null, gain: null,
+        abort: new AbortController(), chunks: [], sampleCount: 0, carry: new Float32Array(0),
+        queue: [], processing: false, droppedChunks: 0,
+      };
+      this.bigFishAudioCapture = capture;
+      const TARGET_SECONDS = 5;
+      const OVERLAP_SECONDS = 0.25;
+      const MAX_QUEUE = 4;
+      const MIN_RMS = 0.0025;
+      try {
+        const mandatory = { chromeMediaSource: 'desktop', chromeMediaSourceId: sourceId };
+        capture.stream = await navigator.mediaDevices.getUserMedia({
+          audio: { mandatory },
+          video: { mandatory: { ...mandatory, maxWidth: 2, maxHeight: 2, maxFrameRate: 1 } },
+        });
+        if (!capture.stream.getAudioTracks().length) throw new Error('所选来源没有可用系统音频轨道');
+        const audioStream = new window.MediaStream(capture.stream.getAudioTracks());
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextCtor) throw new Error('当前环境不支持 Web Audio');
+        capture.context = new AudioContextCtor({ sampleRate: 16000 });
+        await capture.context.resume();
+        capture.source = capture.context.createMediaStreamSource(audioStream);
+        capture.processor = capture.context.createScriptProcessor(4096, 1, 1);
+        capture.gain = capture.context.createGain();
+        capture.gain.gain.value = 0;
+
+        const transcribe = async (samples) => {
+          const pcm = resampleMono(samples, capture.context.sampleRate, 16000);
+          const wav = encodePcmWav(pcm, 16000);
+          let lastError;
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            if (capture.abort.signal.aborted) throw new Error('系统声音采集已停止');
+            try {
+              const response = await fetch(BASE + '/voice/hear', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ audio: toBase64(wav) }),
+                signal: capture.abort.signal,
+              });
+              const payload = await response.json();
+              if (!response.ok || payload.ok === false) {
+                const error = new Error(payload.message || payload.reason || '语音识别服务失败');
+                error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+                throw error;
+              }
+              if (typeof payload.text !== 'string') throw new Error('语音识别服务返回格式无效');
+              return payload.text;
+            } catch (error) {
+              lastError = error;
+              if (
+                capture.abort.signal.aborted ||
+                error?.name === 'AbortError' ||
+                error?.retryable === false
+              ) {
+                throw error;
+              }
+              if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+            }
+          }
+          throw lastError || new Error('语音识别连续重试失败');
+        };
+
+        const drainQueue = async () => {
+          if (capture.processing) return;
+          capture.processing = true;
+          try {
+            while (capture.queue.length && !capture.abort.signal.aborted) {
+              const samples = capture.queue.shift();
+              try {
+                const transcript = await transcribe(samples);
+                if (transcript.trim()) await onTranscript(transcript.trim());
+                else onStatus('持续听觉运行中 · 当前片段未识别出清晰语音，继续采集。');
+              } catch (error) {
+                if (!capture.abort.signal.aborted) {
+                  onStatus('单个音频片段识别失败，已继续监听：' + String((error && error.message) || error));
+                }
+              }
+              if (capture.droppedChunks) {
+                onStatus('识别队列繁忙，已丢弃 ' + capture.droppedChunks + ' 个过期片段；采集仍在继续。');
+                capture.droppedChunks = 0;
+              }
+            }
+          } finally {
+            capture.processing = false;
+            if (capture.queue.length && !capture.abort.signal.aborted) void drainQueue();
+          }
+        };
+
+        const targetSamples = Math.floor(capture.context.sampleRate * TARGET_SECONDS);
+        const overlapSamples = Math.floor(capture.context.sampleRate * OVERLAP_SECONDS);
+        capture.processor.onaudioprocess = (event) => {
+          if (capture.abort.signal.aborted) return;
+          const frame = new Float32Array(event.inputBuffer.getChannelData(0));
+          capture.chunks.push(frame);
+          capture.sampleCount += frame.length;
+          if (capture.sampleCount < targetSamples) return;
+          const combined = new Float32Array(capture.sampleCount);
+          let offset = 0;
+          for (const chunk of capture.chunks) {
+            combined.set(chunk, offset);
+            offset += chunk.length;
+          }
+          let energy = 0;
+          for (let i = 0; i < combined.length; i += 1) energy += combined[i] * combined[i];
+          const rms = Math.sqrt(energy / Math.max(1, combined.length));
+          const segment = new Float32Array(capture.carry.length + combined.length);
+          segment.set(capture.carry);
+          segment.set(combined, capture.carry.length);
+          capture.carry = combined.slice(Math.max(0, combined.length - overlapSamples));
+          capture.chunks = [];
+          capture.sampleCount = 0;
+          if (rms < MIN_RMS) {
+            onStatus('持续采集中 · 当前片段接近静音，已跳过无效识别请求。');
+            return;
+          }
+          if (capture.queue.length >= MAX_QUEUE) {
+            capture.queue.shift();
+            capture.droppedChunks += 1;
+          }
+          capture.queue.push(segment);
+          void drainQueue();
+        };
+        capture.source.connect(capture.processor);
+        capture.processor.connect(capture.gain);
+        capture.gain.connect(capture.context.destination);
+        onStatus('持续音频采集已连接，正在实时分段识别。');
+        return capture;
+      } catch (error) {
+        this.stopBigFishAudioCapture();
+        throw error;
+      }
     },
 
     async captureBigFishSystemAudio(sourceId) {
@@ -1317,6 +1542,8 @@
       if (!capture) return;
       this.bigFishAudioCapture = null;
       capture.abort.abort();
+      capture.queue?.splice(0, capture.queue.length);
+      if (capture.processor) capture.processor.onaudioprocess = null;
       try {
         capture.processor?.disconnect();
       } catch (_) {}

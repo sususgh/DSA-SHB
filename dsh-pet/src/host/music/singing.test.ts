@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   validateBigFishSingingRequest,
   validateBigFishSingingResult,
+  validateBigFishLiveSingingChunk,
   type BigFishSingingRequest,
   type BigFishSingingResult,
 } from './singing.ts';
@@ -56,4 +57,21 @@ describe('BigFish singing contract', () => {
       false,
     );
   });
+  test('accepts only independently decodable vocal-and-accompaniment WAV chunks', () => {
+    const audio = new Uint8Array(48);
+    audio.set([82, 73, 70, 70], 0);
+    audio.set([87, 65, 86, 69], 8);
+    const chunk = {
+      sequence: 0,
+      audio,
+      mediaType: 'audio/wav' as const,
+      durationMs: 1200,
+      hasLeadVocals: true as const,
+      hasAccompaniment: true as const,
+    };
+    assert.equal(validateBigFishLiveSingingChunk(chunk), true);
+    assert.equal(validateBigFishLiveSingingChunk({ ...chunk, hasLeadVocals: false } as never), false);
+    assert.equal(validateBigFishLiveSingingChunk({ ...chunk, sequence: -1 }), false);
+  });
+
 });
