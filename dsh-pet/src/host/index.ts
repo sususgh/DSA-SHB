@@ -307,6 +307,20 @@ export function apply(ctx: any): void {
     },
   });
 
+  const createSingingProvider = () => {
+    const endpoint = process.env.ACESTEP_API_URL?.trim();
+    if (!endpoint) return undefined;
+    try {
+      return new AceStepSingingProvider({
+        baseUrl: endpoint,
+        apiKey: process.env.ACESTEP_API_KEY?.trim() || undefined,
+      });
+    } catch (error) {
+      log.warn('[dsh-pet] ACE-Step singing provider disabled: ' + (error instanceof Error ? error.message : String(error)));
+      return undefined;
+    }
+  };
+
   const deps: PetRouteDeps = {
     ...setup,
     ...petLookup,
@@ -360,15 +374,7 @@ export function apply(ctx: any): void {
         return typeof provider === 'string' && provider ? provider : undefined;
       },
     }),
-    // ACE-Step is opt-in: no endpoint means no singing engine is exposed.
-    // API credentials remain in the host process and are never returned to the renderer.
-    singing: process.env.ACESTEP_API_URL?.trim()
-      ? new AceStepSingingProvider({
-          baseUrl: process.env.ACESTEP_API_URL.trim(),
-          apiKey: process.env.ACESTEP_API_KEY?.trim() || undefined,
-        })
-      : undefined,
-    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
+    // ACE-Step is opt-in; invalid endpoint configuration must not stop the rest of SHB.\n    singing: createSingingProvider(),\n    // Chromaprint fingerprint generation is local; AcoustID metadata lookup is online.
     // The API key is resolved only in the host process and never sent to the renderer.
     recognizeMusic: async (audio, signal) => {
       const configured = readAllConfig(configPaths).main?.acoustidApiKey;
