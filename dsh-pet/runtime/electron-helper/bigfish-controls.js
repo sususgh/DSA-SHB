@@ -433,12 +433,66 @@
       panel.appendChild(preview);
       const gameState = make('div', 'bf-muted', '尚未启动实时识别。支持游戏窗口、浏览器、流媒体和桌面；仅分析你选择的来源。');
       panel.appendChild(gameState);
+      const visionOutput = make('div', 'bf-memory-card', 'AI 视觉分析结果将在这里显示。');
+      visionOutput.setAttribute('aria-live', 'polite');
+      panel.appendChild(visionOutput);
+      let visionInFlight = false;
+      let visionAbort = null;
+      const analyzeVisionFrame = async (frame, source = 'live') => {
+        if (!frame || typeof frame.dataUrl !== 'string' || visionInFlight) return;
+        const match = /^data:(image\\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(frame.dataUrl);
+        if (!match) { visionOutput.textContent = '视觉分析失败：画面不是受支持的图片格式。'; return; }
+        visionInFlight = true;
+        visionAbort = new AbortController();
+        const capturedAt = Number(frame.capturedAt) || Date.now();
+        gameState.textContent = '画面已采集，正在通过 DSH 当前 API 请求视觉分析…';
+        try {
+          const response = await fetch(BASE + '/vision/analyze?pet=' + encodeURIComponent(this.pet.id) + '&surface=desktop', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, signal: visionAbort.signal,
+            body: JSON.stringify({
+              text: '你正在进行桌面实时视觉观察。请只分析这张最新画面，简洁描述可见内容、界面/游戏状态、重要文字和值得注意的变化。不要猜测看不清的内容；浏览器或视频网站画面也按普通桌面内容理解。此次请求来自 ' + source + '。',
+              attachment: { mediaType: match[1], data: match[2] },
+            }),
+          });
+          const payload = await response.json();
+          if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.reason || ('DSH API HTTP ' + response.status));
+          const resultText = typeof payload.text === 'string' ? payload.text : '';
+          if (!resultText) throw new Error('DSH API 已响应但没有视觉分析文本；请检查当前模型是否支持图片输入。');
+          visionOutput.textContent = resultText;
+          gameState.textContent = 'AI 已分析画面 · ' + new Date(capturedAt).toLocaleTimeString() + ' · DSH API 正常';
+          const learningEnabled = capabilityButtons.get('backgroundLearning')?.getAttribute('aria-pressed') === 'true';
+          const now = Date.now();
+          if (learningEnabled && now - (this.bigFishLastLearningAt || 0) >= 60_000 && resultText !== this.bigFishLastLearningSummary) {
+            const learningResponse = await fetch(BASE + '/neural-memory/candidates', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                id: 'vision-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+                sessionId: 'desktop-vision-' + now.toString(36), topicId: 'desktop-observation', now,
+                evidence: [{ modality: 'text', sourceId: 'bigfish-live-vision', observedAt: capturedAt,
+                  modelId: 'dsh-active-model', confidence: 0.65, summary: resultText }],
+              }),
+            });
+            const learningPayload = await learningResponse.json();
+            if (!learningResponse.ok || learningPayload.ok === false) throw new Error(learningPayload.message || '视觉学习候选保存失败');
+            this.bigFishLastLearningAt = now;
+            this.bigFishLastLearningSummary = resultText;
+            gameState.textContent += ' · 已加入待审核学习记忆';
+          }
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+          const message = String((error && error.message) || error);
+          visionOutput.textContent = '视觉分析失败：' + message;
+          gameState.textContent = /image|vision|图片|图像|视觉|unsupported|不支持/i.test(message)
+            ? '当前 DSH API / 模型可能不支持图片输入：' + message : 'DSH API 请求失败：' + message;
+        } finally { visionInFlight = false; visionAbort = null; }
+      };
       let liveVisionBusy = false;
       const stopLiveVision = () => {
         if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
-      if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
-      this.bigFishLiveAudioTimer = undefined;
         this.bigFishLiveVisionTimer = undefined;
+        if (visionAbort) visionAbort.abort();
+        visionAbort = null;
+        visionInFlight = false;
         liveVisionStart.disabled = false;
         liveVisionStop.disabled = true;
       };
@@ -465,12 +519,7 @@
             if (liveVisionBusy || !this.bigFishLastFrame?.dataUrl) return;
             liveVisionBusy = true;
             try {
-              const match = /^data:([^;]+);base64,(.+)$/.exec(this.bigFishLastFrame.dataUrl);
-              if (!match) throw new Error('当前画面编码无效');
-              await sendToNativeDsh(
-                '【大肥鱼实时视觉观察】请分析这张新画面，识别当前应用/游戏/网页/流媒体/评论内容，提取可见文字与关键变化，区分事实和推测，整理成简洁答案；若需要继续观察，请说明下一步关注点。不要臆测画面之外的信息。',
-                { mediaType: match[1], data: match[2] },
-              );
+              await analyzeVisionFrame(this.bigFishLastFrame, '实时桌面观察');
               gameState.textContent = '持续分析中 · 最近一帧已送入 DSH 原生对话：' + new Date().toLocaleTimeString();
             } catch (error) {
               gameState.textContent = '实时画面发送失败：' + String((error && error.message) || error);
@@ -824,7 +873,7 @@
         refreshAudioSources.disabled = state.capabilities.systemAudio !== true;
         captureAudio.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
         identifyMusicClues.disabled = state.capabilities.systemAudio !== true || !audioSourceSelect.value;
-        if (state.capabilities.screenObservation !== true) stopLiveVision();
+        if (state.capabilities.screenObservation !== true) {\n          stopLiveVision();\n          void window.petBridge.stopGameObserver().catch(() => {});\n        }
         if (state.capabilities.systemAudio !== true) stopLiveAudio();
         if (state.capabilities.systemAudio !== true && this.bigFishAudioCapture) {
           this.stopBigFishAudioCapture();
@@ -835,7 +884,7 @@
         }
       };
 
-      this.bigFishUpdateStatus = updateStatus;
+      this.bigFishStopLiveVision = stopLiveVision;\n      this.bigFishStopLiveAudio = stopLiveAudio;\n      this.bigFishUpdateStatus = updateStatus;
       this.bigFishStatusUnsubscribe = window.petBridge.onBigFishStatus(updateStatus);
       this.bigFishFrameUnsubscribe = window.petBridge.onGameFrame((frame) => {
         this.bigFishLastFrame = frame;
@@ -856,11 +905,9 @@
         try {
           const frame = await window.petBridge.captureScreen();
           if (!frame || !frame.data) throw new Error('没有取得桌面截图');
-          await sendToNativeDsh(
-            '请分析这张当前桌面截图。先描述可见窗口、应用、主要内容和明显变化；如果画面属于游戏，再分析当前局面与下一步可行操作。不要推测截图中没有显示的信息。',
-            { mediaType: frame.mediaType, data: frame.data },
-          );
-          gameState.textContent = '截图和文字说明已作为同一条消息送入 DSH 原生会话。';
+          const dataUrl = 'data:' + frame.mediaType + ';base64,' + frame.data;
+          await analyzeVisionFrame({ dataUrl, capturedAt: Date.now() }, '单次桌面截图');
+          gameState.textContent = '截图已送入 DSH 当前视觉分析 API。';
         } catch (error) {
           gameState.textContent = '截图发送失败：' + String((error && error.message) || error);
         } finally {
@@ -907,22 +954,7 @@
       analyzeGame.addEventListener('click', () => {
         const frame = this.bigFishLastFrame;
         if (!frame || typeof frame.dataUrl !== 'string') return;
-        const match = /^data:([^;]+);base64,(.+)$/.exec(frame.dataUrl);
-        if (!match) {
-          gameState.textContent = '画面编码格式无法识别。';
-          return;
-        }
-        const encoded = {
-          base64: match[2],
-          mediaType: match[1],
-          bytes: Math.floor((match[2].length * 3) / 4),
-          width: frame.width,
-          height: frame.height,
-          resized: true,
-          previewUrl: frame.dataUrl,
-        };
-        this.closeBigFishPanel();
-        this.showChatFromMenu(undefined, encoded);
+        void analyzeVisionFrame(frame, '用户手动分析');
       });
       startMic.addEventListener('click', () => void this.startHearChat());
       stopMic.addEventListener('click', () => this.stopHearChat());
@@ -1253,7 +1285,7 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
-      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);\n      this.bigFishStopLiveVision?.();\n      this.bigFishStopLiveAudio?.();
       if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
       if (this.bigFishLiveAudioTimer) clearInterval(this.bigFishLiveAudioTimer);
       this.bigFishLiveVisionTimer = undefined;
