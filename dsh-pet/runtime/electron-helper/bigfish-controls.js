@@ -790,7 +790,7 @@
       identifyMusicClues.disabled = true;
       const composeSong = button('让大肥鱼创作歌词草案');
       composeSong.disabled = true;
-      const liveSingingStart = button('生成歌曲并现场演唱', 'bf-primary');
+      const liveSingingStart = button('生成歌曲并播放', 'bf-primary');
       liveSingingStart.disabled = true;
       const musicDownload = button('下载生成的 MP3');
       musicDownload.disabled = true;
@@ -1649,7 +1649,7 @@
 
     closeBigFishPanel() {
       if (!this.bigFishPanel) return;
-      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);
+      if (this.bigFishNativeChatTimer) clearInterval(this.bigFishNativeChatTimer);\n      if (this.bigFishMusicAudioObjectUrl) {\n        URL.revokeObjectURL(this.bigFishMusicAudioObjectUrl);\n        this.bigFishMusicAudioObjectUrl = null;\n      }
       this.bigFishStopLiveVision?.();
       this.bigFishStopLiveAudio?.();
       if (this.bigFishLiveVisionTimer) clearInterval(this.bigFishLiveVisionTimer);
