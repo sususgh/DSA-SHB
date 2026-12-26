@@ -39,6 +39,7 @@ export interface BigFishSingingResult {
 
 export interface BigFishSingingProvider {
   readonly id: string;
+  healthCheck?(): Promise<boolean>;
   generate(request: BigFishSingingRequest, signal?: AbortSignal): Promise<BigFishSingingResult>;
 }
 
