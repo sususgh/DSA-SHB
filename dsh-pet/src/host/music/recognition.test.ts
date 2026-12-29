@@ -10,10 +10,16 @@ describe('BigFish Chromaprint/AcoustID recognition', () => {
     assert.equal(parsed.fingerprint, '123,456,789');
   });
 
+  test('accepts a five-second clip from continuous listening windows', () => {
+    const parsed = parseFingerprintOutput('DURATION=5\nFINGERPRINT=123,456');
+    assert.equal(parsed.duration, 5);
+  });
+
   test('rejects malformed or out-of-range fingerprints', () => {
-    assert.throws(() => parseFingerprintOutput('DURATION=2\nFINGERPRINT=123'), /8–120/);
+    assert.throws(() => parseFingerprintOutput('DURATION=2\nFINGERPRINT=123'), /5–120/);
     assert.throws(() => parseFingerprintOutput('DURATION=20\nFINGERPRINT=not-a-fingerprint'), /未生成有效指纹/);
   });
+
   test('extracts ranked recording metadata and confidence', () => {
     const matches = parseAcoustIdMatches({
       status: 'ok',

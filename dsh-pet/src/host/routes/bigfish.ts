@@ -133,7 +133,7 @@ export const handleBigFishRoutes: RouteHandler = async (deps: PetRouteDeps, inpu
       deps.ctx.logger?.warn?.(
         '[dsh-pet] music recognition failed: ' + (error instanceof Error ? error.message : String(error)),
       );
-      return failResult('generate-error', '音乐识别失败；请检查 fpcalc/Chromaprint、AcoustID 密钥及音频格式');
+      return failResult('generate-error', '音乐识别发生未分类故障：' + (error instanceof Error ? error.message : String(error)));
     }
   }
   if (input.rest === 'bigfish/events') {
