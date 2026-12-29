@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodePcm16Wav } from './browser-microphone.ts';
+import { encodePcm16Wav, measureInputLevel } from './browser-microphone.ts';
 
 describe('encodePcm16Wav', () => {
   test('writes a mono 16 kHz PCM16 RIFF/WAVE header and sample payload', () => {
@@ -17,5 +17,17 @@ describe('encodePcm16Wav', () => {
     assert.equal(view.getUint32(40, true), 6);
     assert.equal(view.getInt16(44, true), -32768);
     assert.equal(view.getInt16(48, true), 32767);
+  });
+});
+
+describe('measureInputLevel', () => {
+  test('returns zero for silent input', () => {
+    assert.deepEqual(measureInputLevel(new Float32Array(128)), { rms: 0, peak: 0 });
+  });
+
+  test('detects a non-zero microphone signal and its peak', () => {
+    const result = measureInputLevel(new Float32Array([0, 0.5, -0.5, 0]));
+    assert.equal(result.peak, 0.5);
+    assert.ok(result.rms > 0.35 && result.rms < 0.36);
   });
 });
