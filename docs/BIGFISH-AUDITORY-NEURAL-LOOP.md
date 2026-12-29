@@ -68,6 +68,13 @@ User enables 听觉神经
 7. Stop, permission revocation, device disconnect, timeout, and plugin disposal release all capture resources.
 8. Existing visual recognition tests and behavior remain unchanged.
 
+## Current branch implementation snapshot
+
+- Added a browser microphone adapter using `getUserMedia` and five-second mono PCM16 WAV chunks at 16 kHz, matching the existing host ASR contract.
+- Added browser transport adapters for the existing `/voice/hear`, `/bigfish/chat`, `/bigfish/events`, and `/voice/speak` routes. No second model API or key is introduced.
+- Added a runtime factory that composes microphone capture, the DSH transport, and the continuous session controller.
+- Added a WAV-header unit test. The browser runtime is not yet wired to an enabled/disabled control in the DSH UI; no-active-session creation/opening is also not implemented. Automated test execution and Windows microphone validation remain outstanding.
+
 ## Implementation boundary
 
 This document is the acceptance contract, not a claim that the runtime implementation or real-device verification is complete. A release must wait for implementation, automated tests, Windows desktop integration tests, and a real microphone/game-audio smoke test.
