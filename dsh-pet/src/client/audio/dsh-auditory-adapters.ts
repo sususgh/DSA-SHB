@@ -67,6 +67,7 @@ export function createDshAuditoryAdapters(options: {
             cache: 'no-store',
           });
           const body = await jsonResponse(response, '/bigfish/events');
+          if (stopped) return;
           const events = Array.isArray(body.events) ? body.events : [];
           for (const item of events) {
             if (!item || typeof item !== 'object') continue;
