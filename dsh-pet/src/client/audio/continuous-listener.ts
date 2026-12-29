@@ -150,12 +150,16 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
       const signal = aborter?.signal;
       if (signal && !signal.aborted) await adapters.speak(reply, signal);
     } catch (error) {
-      if (!aborter?.signal.aborted) setState('error', '语音播报失败：' + messageOf(error));
+      if (!aborter?.signal.aborted) {
+        lastError = '语音播报失败：' + messageOf(error);
+        setState('error', lastError);
+      }
     } finally {
       if (active && !paused && !disposed) {
         try {
           await adapters.capture.start(onChunk, onCaptureError);
-          setState('listening');
+          if (lastError) setState('error', lastError);
+          else setState('listening');
         } catch (error) {
           lastError = '恢复听觉采集失败：' + messageOf(error);
           setState('error', lastError);
@@ -166,7 +170,8 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
 
   const onCaptureError = (error: unknown): void => {
     if (!active || disposed) return;
-    setState('error', '听觉设备异常：' + messageOf(error));
+    lastError = '听觉设备异常：' + messageOf(error);
+    setState('error', lastError);
   };
 
   return {
@@ -209,7 +214,8 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
         setState('listening');
       } catch (error) {
         paused = true;
-        setState('error', '无法恢复听觉神经：' + messageOf(error));
+        lastError = '无法恢复听觉神经：' + messageOf(error);
+        setState('error', lastError);
       }
     },
     async stop(): Promise<void> {
