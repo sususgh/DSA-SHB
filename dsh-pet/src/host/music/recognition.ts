@@ -64,7 +64,7 @@ export function parseFingerprintOutput(stdout: string): FingerprintOutput {
   const duration = Number(values.get('DURATION'));
   const fingerprint = values.get('FINGERPRINT') ?? '';
   if (!Number.isFinite(duration) || duration < MIN_DURATION_SECONDS || duration > MAX_DURATION_SECONDS) {
-    throw new Error('音频长度必须在 8–120 秒之间');
+    throw new Error('音频长度必须在 5–120 秒之间');
   }
   if (!fingerprint || !/^\d+(,\d+)*$/.test(fingerprint)) throw new Error('Chromaprint 未生成有效指纹');
   return { duration, fingerprint };
@@ -131,7 +131,12 @@ export async function recognizeMusicWithChromaprint(input: {
     });
     if (!response.ok) return { status: 'engine-error', stage: 'catalog', reason: 'AcoustID 曲库服务 HTTP ' + response.status };
     const payload = (await response.json()) as AcoustIdResponse;
-    const matches = parseAcoustIdMatches(payload);
+    let matches: MusicRecognitionMatch[];
+    try {
+      matches = parseAcoustIdMatches(payload);
+    } catch (error) {
+      return { status: 'engine-error', stage: 'catalog', reason: 'AcoustID 曲库响应异常：' + (error instanceof Error ? error.message : String(error)) };
+    }
     if (!matches.length) return { status: 'not-found', reason: '曲库没有匹配结果；不会根据歌词猜测歌曲' };
     const threshold = input.threshold ?? DEFAULT_MATCH_THRESHOLD;
     const first = matches[0];
@@ -141,6 +146,9 @@ export async function recognizeMusicWithChromaprint(input: {
       return { status: 'ambiguous', alternatives: matches.slice(0, 5) };
     }
     return { status: 'matched', match: first, alternatives: matches.slice(1, 5) };
+  } catch (error) {
+    if (input.signal?.aborted || (error as NodeJS.ErrnoException)?.code === 'ABORT_ERR') throw error;
+    return { status: 'engine-error', stage: 'fingerprint', reason: '识曲处理异常：' + (error instanceof Error ? error.message : String(error)) };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
