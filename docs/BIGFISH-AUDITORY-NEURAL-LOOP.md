@@ -68,6 +68,14 @@ User enables 听觉神经
 7. Stop, permission revocation, device disconnect, timeout, and plugin disposal release all capture resources.
 8. Existing visual recognition tests and behavior remain unchanged.
 
+## Music recognition reliability update
+
+- Reduced the minimum fingerprint clip duration from 8 seconds to 5 seconds so short clips from the continuous listening path are not rejected solely for being shorter than the previous threshold.
+- Missing `fpcalc`/Chromaprint, fingerprint timeout, AcoustID configuration, catalog HTTP errors, malformed catalog responses, and genuine no-match results are now represented separately. Engine failures must not be reported as "song not found".
+- The route returns actionable engine diagnostics and logs the failing stage. A no-match remains a no-match; the recognizer must never invent a song title.
+- This remains a fingerprint + AcoustID recording matcher. It does **not** yet implement Tencent's proprietary QQ Music recognition service or a Lyra-trained cover/embedding model. Lyra public datasets are research data, not a drop-in production recognition engine.
+- Next implementation stage: add a genuine alternate recognition backend for cover/live/humming clips, validate its model license and runtime, then connect a music-analysis model and the existing ACE-Step singing provider. Recognition, feature analysis, memory learning, and full-song generation must remain separate observable stages.
+
 ## Current branch implementation snapshot
 
 - Added a browser microphone adapter using `getUserMedia` and five-second mono PCM16 WAV chunks at 16 kHz, matching the existing host ASR contract.
