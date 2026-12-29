@@ -18,6 +18,7 @@ import { makeBaifanLayer } from './baifan/layer.ts';
 import { installCommandFaces, type CommandFace, type CommandUiLike } from './command-faces.ts';
 import { installSectionNavIcon } from './nav-icon.ts';
 import { registerPetChatTab, openPetChatTab } from './chat/register.ts';
+import { registerDshBrowserTab } from './browser/register.ts';
 import { PET_CHAT_COMMAND_ID, registerPetChatShortcut } from './chat/shortcut.ts';
 import { dicts as chatDicts, NS as CHAT_NS } from './chat/locales/index.ts';
 import { registerPetCardShortcuts } from './pet/card/shortcut.ts';
@@ -200,6 +201,12 @@ export function makeFactory(): (require: (mod: string) => any) => any {
           PetConfigSection,
         );
       });
+
+      // DSH 原生浏览器工作区：搜索调用当前 DSH Agent 与工具，结果留在 DSH 原生会话。
+      ctx.effect(
+        () => registerDshBrowserTab(ctx, { h, useState, useEffect }),
+        'dsh-pet: DSH browser tab',
+      );
 
       // 快捷键独立注册：不挂在侧栏注册里——侧栏服务缺失时侧栏没了，快捷键不该跟着没。
       // 三条命令共用 app-shortcut 的注册壳，任何一条失败都只丢它自己。
