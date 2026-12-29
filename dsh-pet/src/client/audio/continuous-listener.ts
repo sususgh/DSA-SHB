@@ -69,6 +69,7 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
   let paused = false;
   let processing = false;
   let disposed = false;
+  let lastError: string | undefined;
   let aborter: AbortController | undefined;
   let unsubscribe: (() => void) | undefined;
   const queue: AudioChunk[] = [];
@@ -97,10 +98,14 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
         try {
           transcript = (await adapters.transcribe(chunk, signal)).trim();
         } catch (error) {
-          if (!signal.aborted) setState('error', '语音识别失败：' + messageOf(error));
+          if (!signal.aborted) {
+            lastError = '语音识别失败：' + messageOf(error);
+            setState('error', lastError);
+          }
           continue;
         }
         if (!transcript || !chunk.final) continue;
+        lastError = undefined;
         const now = Date.now();
         for (const [value, at] of recent) if (now - at > DUPLICATE_WINDOW_MS) recent.delete(value);
         if (recent.has(transcript)) continue;
@@ -109,12 +114,18 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
         try {
           await adapters.sendToDsh(transcript, signal);
         } catch (error) {
-          if (!signal.aborted) setState('error', '发送到 DSH 失败：' + messageOf(error));
+          if (!signal.aborted) {
+            lastError = '发送到 DSH 失败：' + messageOf(error);
+            setState('error', lastError);
+          }
         }
       }
     } finally {
       processing = false;
-      if (active && !paused && !disposed) setState('listening');
+      if (active && !paused && !disposed) {
+        if (lastError) setState('error', lastError);
+        else setState('listening');
+      }
       if (queue.length && active && !paused && !disposed) void processQueue();
     }
   };
@@ -146,7 +157,8 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
           await adapters.capture.start(onChunk, onCaptureError);
           setState('listening');
         } catch (error) {
-          setState('error', '恢复听觉采集失败：' + messageOf(error));
+          lastError = '恢复听觉采集失败：' + messageOf(error);
+          setState('error', lastError);
         }
       }
     }
@@ -162,6 +174,7 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
       if (active || disposed) return;
       active = true;
       paused = false;
+      lastError = undefined;
       aborter = new AbortController();
       setState('requesting-permission');
       try {
@@ -174,9 +187,10 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
         setState('listening');
       } catch (error) {
         active = false;
+        lastError = '无法启动听觉神经：' + messageOf(error);
         unsubscribe?.();
         unsubscribe = undefined;
-        setState('error', '无法启动听觉神经：' + messageOf(error));
+        setState('error', lastError);
       }
     },
     async pause(): Promise<void> {
@@ -189,6 +203,7 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
     async resume(): Promise<void> {
       if (!active || !paused || disposed) return;
       paused = false;
+      lastError = undefined;
       try {
         await adapters.capture.start(onChunk, onCaptureError);
         setState('listening');
@@ -201,6 +216,7 @@ export function createContinuousAuditorySession(adapters: AuditoryAdapters): Con
       if (disposed) return;
       active = false;
       paused = false;
+      lastError = undefined;
       aborter?.abort();
       aborter = undefined;
       clearQueue();
