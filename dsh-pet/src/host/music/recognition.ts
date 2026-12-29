@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 const execFileAsync = promisify(execFile);
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
-const MIN_DURATION_SECONDS = 8;
+const MIN_DURATION_SECONDS = 5;
 const MAX_DURATION_SECONDS = 120;
 const DEFAULT_MATCH_THRESHOLD = 0.72;
 
@@ -31,7 +31,7 @@ export type MusicRecognitionResult =
       readonly alternatives: readonly MusicRecognitionMatch[];
     }
   | { readonly status: 'ambiguous'; readonly alternatives: readonly MusicRecognitionMatch[] }
-  | { readonly status: 'not-found'; readonly reason: string };
+  | { readonly status: 'not-found'; readonly reason: string }\n  | { readonly status: 'engine-error'; readonly stage: 'fingerprint' | 'catalog' | 'configuration'; readonly reason: string };
 
 interface FingerprintOutput {
   readonly duration: number;
@@ -98,12 +98,12 @@ export async function recognizeMusicWithChromaprint(input: {
   if (input.audio.byteLength < 32_000 || input.audio.byteLength > MAX_AUDIO_BYTES) {
     return { status: 'not-found', reason: '音频数据大小不符合要求' };
   }
-  if (!input.apiKey.trim()) return { status: 'not-found', reason: '尚未配置 AcoustID 客户端密钥' };
+  if (!input.apiKey.trim()) return { status: 'engine-error', stage: 'configuration', reason: '未配置 AcoustID 客户端密钥；识曲引擎无法查询曲库' };
   const directory = await mkdtemp(join(tmpdir(), 'bigfish-music-'));
   const file = join(directory, 'sample-audio');
   try {
     await writeFile(file, input.audio);
-    const { stdout } = await execFileAsync(input.fpcalcPath || process.env.FPCALC_PATH || 'fpcalc', ['-json', file], {
+    let stdout: string;\n    try {\n      ({ stdout } = await execFileAsync(input.fpcalcPath || process.env.FPCALC_PATH || 'fpcalc', ['-json', file], {
       timeout: 20_000,
       maxBuffer: 2 * 1024 * 1024,
       signal: input.signal,
@@ -129,7 +129,7 @@ export async function recognizeMusicWithChromaprint(input: {
       signal: input.signal,
       headers: { accept: 'application/json' },
     });
-    if (!response.ok) throw new Error('AcoustID HTTP ' + response.status);
+    if (!response.ok) return { status: 'engine-error', stage: 'catalog', reason: 'AcoustID 曲库服务 HTTP ' + response.status };
     const payload = (await response.json()) as AcoustIdResponse;
     const matches = parseAcoustIdMatches(payload);
     if (!matches.length) return { status: 'not-found', reason: '曲库没有匹配结果；不会根据歌词猜测歌曲' };
