@@ -75,6 +75,18 @@ User enables 听觉神经
 - Added a runtime factory that composes microphone capture, the DSH transport, and the continuous session controller.
 - Added a WAV-header unit test. The browser runtime is not yet wired to an enabled/disabled control in the DSH UI; no-active-session creation/opening is also not implemented. Automated test execution and Windows microphone validation remain outstanding.
 
+## Microphone hardware and signal diagnostics
+
+The browser microphone adapter must distinguish a live device from a live signal:
+- Enumerate audio-input devices and show a useful label when the browser exposes one.
+- Map permission denial, missing devices, busy/unreadable devices, and device disconnection to separate actionable messages.
+- Measure RMS and peak input level on every audio callback and expose a live meter callback to the UI.
+- If the track is acquired but no signal is detected after the startup grace period, show a "microphone connected, no input signal" diagnostic. Do not treat this as successful speech recognition.
+- Expose mute state, device label, and actual AudioContext sample rate for diagnostics.
+- The UI should show four independent stages: device/permission, live input level, ASR result, and DSH handoff/reply. A moving waveform must be driven by measured input samples, not by an animation timer.
+
+The current browser adapter exports `listMicrophoneDevices()`, `measureInputLevel()`, and `MicrophoneDiagnostics`. Its factory forwards `onMicrophoneLevel` and `onMicrophoneDiagnostic` callbacks for the UI to render. A no-signal timeout is diagnostic only; it does not claim that the hardware is broken. The user must still verify the selected input device and operating-system microphone settings.
+
 ## Implementation boundary
 
 This document is the acceptance contract, not a claim that the runtime implementation or real-device verification is complete. A release must wait for implementation, automated tests, Windows desktop integration tests, and a real microphone/game-audio smoke test.
